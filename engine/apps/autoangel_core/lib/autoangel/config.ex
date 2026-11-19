@@ -372,6 +372,7 @@ defmodule Autoangel.Config do
       {:sensitivity, config[:sensitivity], &valid_sensitivity?/1},
       {:series_overrides, config[:series_overrides], &valid_series_overrides?/1},
       {:storage_backend, storage[:backend], &valid_backend?/1},
+      {:storage_connection, storage, &connection_present?/1},
       {:storage_backend_selection, config, &storage_selection_valid?/1},
       {:storage_password, storage[:password], &valid_secret?/1},
       {:http_ingest_port, http[:ingest_port], &valid_port?/1},
@@ -412,6 +413,16 @@ defmodule Autoangel.Config do
   defp valid_series_overrides?(_), do: false
 
   defp valid_backend?(value), do: value in [:none, :timescaledb, "none", "timescaledb"]
+
+  # A database backend with no connection would silently use the local defaults.
+  defp connection_present?(%{backend: :timescaledb} = storage) do
+    case storage[:connection] do
+      value when is_binary(value) -> String.trim(value) != ""
+      _ -> false
+    end
+  end
+
+  defp connection_present?(_storage), do: true
 
   defp storage_selection_valid?(config) do
     match?({:ok, _backend}, Autoangel.Storage.select_backend(config))

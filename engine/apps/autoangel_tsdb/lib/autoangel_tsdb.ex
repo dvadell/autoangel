@@ -163,6 +163,8 @@ defmodule AutoangelTsdb do
   defp connection(%{"conn" => conn}) when is_pid(conn), do: {:ok, conn}
 
   defp connection(config) do
+    # The Engine starts this app after the core, so the database driver may not be running yet.
+    {:ok, _started} = Application.ensure_all_started(:postgrex)
     opts = Map.get(config, :connection, Map.get(config, "connection", config)) |> normalize_opts()
     Postgrex.start_link(opts)
   end

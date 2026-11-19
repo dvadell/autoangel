@@ -20,19 +20,35 @@ defmodule Autoangel.ConfigTest do
   end
 
   test "runs with no file: credentials, storage and ports come from the environment" do
+    # `none` keeps this test inside autoangel_core, which does not load the database app.
     assert {:ok, config} =
              Config.load("\n", %{
                "AUTOANGEL_INGEST_TOKEN" => "ingest-secret",
                "AUTOANGEL_CONTROL_API_TOKEN" => "control-secret",
-               "AUTOANGEL_STORAGE_BACKEND" => "timescaledb",
+               "AUTOANGEL_STORAGE_BACKEND" => "none",
                "AUTOANGEL_STORAGE_CONNECTION" => "ecto://u:p@127.0.0.1:5432/d",
                "AUTOANGEL_HTTP_INGEST_PORT" => "9500",
                "AUTOANGEL_HTTP_CONTROL_PORT" => "9501"
              })
 
-    assert config.storage.backend == :timescaledb
+    assert config.storage.backend == :none
     assert config.storage.connection == "ecto://u:p@127.0.0.1:5432/d"
     assert config.http == %{ingest_port: 9500, control_port: 9501}
+  end
+
+  test "a database backend with no connection stops the start" do
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert catch_exit(
+                 Config.load("\n", %{
+                   "AUTOANGEL_INGEST_TOKEN" => "a",
+                   "AUTOANGEL_CONTROL_API_TOKEN" => "b",
+                   "AUTOANGEL_STORAGE_BACKEND" => "timescaledb"
+                 })
+               )
+      end)
+
+    assert log =~ "storage_connection"
   end
 
   test "a port that is not a whole number stops the start" do
