@@ -34,6 +34,19 @@ control_port = 9401
 An invalid file stops the start. The log names every wrong setting, one line each,
 and never prints a secret.
 
+The file is optional. The credentials, the database and the two ports can all come from
+the environment, so this starts with no file:
+
+```sh
+AUTOANGEL_INGEST_TOKEN=... AUTOANGEL_CONTROL_API_TOKEN=... \
+AUTOANGEL_STORAGE_BACKEND=timescaledb \
+AUTOANGEL_STORAGE_CONNECTION=ecto://user:pass@host:5432/autoangel \
+  /opt/autoangel/bin/autoangel start
+```
+
+`AUTOANGEL_HTTP_INGEST_PORT` and `AUTOANGEL_HTTP_CONTROL_PORT` set the ports (9400 and
+9401 by default). Every other setting keeps its default unless a file changes it.
+
 Secrets can come from the environment instead of the file, so they stay out of the
 file: `AUTOANGEL_INGEST_TOKEN`, `AUTOANGEL_INGEST_PASSWORD`,
 `AUTOANGEL_CONTROL_API_TOKEN`, `AUTOANGEL_CONTROL_API_PASSWORD` and

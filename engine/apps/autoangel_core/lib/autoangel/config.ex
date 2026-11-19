@@ -247,10 +247,39 @@ defmodule Autoangel.Config do
   defp atomize_keys(list) when is_list(list), do: Enum.map(list, &atomize_keys/1)
   defp atomize_keys(value), do: value
 
+  # Settings that can be given without a file. Each is `{path, env name, kind}`.
+  # An environment value wins over the file, like the secrets.
+  @plain_env [
+    {[:storage, :backend], "AUTOANGEL_STORAGE_BACKEND", :string},
+    {[:storage, :connection], "AUTOANGEL_STORAGE_CONNECTION", :string},
+    {[:http, :ingest_port], "AUTOANGEL_HTTP_INGEST_PORT", :integer},
+    {[:http, :control_port], "AUTOANGEL_HTTP_CONTROL_PORT", :integer}
+  ]
+
   defp safe_apply_secret_env(config, env) do
-    apply_secret_env(config, env)
+    config |> apply_secret_env(env) |> apply_plain_env(env)
   rescue
     _ -> Map.put(config, :configuration_error, true)
+  end
+
+  defp apply_plain_env(config, env) do
+    Enum.reduce(@plain_env, config, fn {path, name, kind}, acc ->
+      case Map.get(env, name) do
+        nil -> acc
+        "" -> acc
+        value -> put_path(acc, path, plain_env_value(kind, name, value))
+      end
+    end)
+    |> normalize_backend()
+  end
+
+  defp plain_env_value(:string, _name, value), do: value
+
+  defp plain_env_value(:integer, name, value) do
+    case Integer.parse(value) do
+      {int, ""} -> int
+      _ -> raise ArgumentError, "#{name} must be a whole number"
+    end
   end
 
   defp apply_secret_env(config, env) do

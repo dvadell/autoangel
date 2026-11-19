@@ -19,6 +19,34 @@ defmodule Autoangel.ConfigTest do
     assert inspect(config.storage.password) == "[REDACTED]"
   end
 
+  test "runs with no file: credentials, storage and ports come from the environment" do
+    assert {:ok, config} =
+             Config.load("\n", %{
+               "AUTOANGEL_INGEST_TOKEN" => "ingest-secret",
+               "AUTOANGEL_CONTROL_API_TOKEN" => "control-secret",
+               "AUTOANGEL_STORAGE_BACKEND" => "timescaledb",
+               "AUTOANGEL_STORAGE_CONNECTION" => "ecto://u:p@127.0.0.1:5432/d",
+               "AUTOANGEL_HTTP_INGEST_PORT" => "9500",
+               "AUTOANGEL_HTTP_CONTROL_PORT" => "9501"
+             })
+
+    assert config.storage.backend == :timescaledb
+    assert config.storage.connection == "ecto://u:p@127.0.0.1:5432/d"
+    assert config.http == %{ingest_port: 9500, control_port: 9501}
+  end
+
+  test "a port that is not a whole number stops the start" do
+    ExUnit.CaptureLog.capture_log(fn ->
+      assert catch_exit(
+               Config.load("\n", %{
+                 "AUTOANGEL_INGEST_TOKEN" => "a",
+                 "AUTOANGEL_CONTROL_API_TOKEN" => "b",
+                 "AUTOANGEL_HTTP_INGEST_PORT" => "abc"
+               })
+             )
+    end)
+  end
+
   test "rejects an invalid scrape target without silently dropping it" do
     log =
       ExUnit.CaptureLog.capture_log(fn ->
