@@ -28,10 +28,13 @@ defmodule Autoangel.ConfigTest do
                "AUTOANGEL_STORAGE_BACKEND" => "none",
                "AUTOANGEL_STORAGE_CONNECTION" => "ecto://u:p@127.0.0.1:5432/d",
                "AUTOANGEL_HTTP_INGEST_PORT" => "9500",
-               "AUTOANGEL_HTTP_CONTROL_PORT" => "9501"
+               "AUTOANGEL_HTTP_CONTROL_PORT" => "9501",
+               "AUTOANGEL_LEARNING_DURATION" => "600",
+               "AUTOANGEL_LEARNING_CYCLES" => "3"
              })
 
     assert config.storage.backend == :none
+    assert config.learning == %{duration: 600, cycles: 3}
     assert config.storage.connection == "ecto://u:p@127.0.0.1:5432/d"
     assert config.http == %{ingest_port: 9500, control_port: 9501}
   end

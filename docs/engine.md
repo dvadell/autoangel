@@ -45,7 +45,9 @@ AUTOANGEL_STORAGE_CONNECTION=ecto://user:pass@host:5432/autoangel \
 ```
 
 `AUTOANGEL_HTTP_INGEST_PORT` and `AUTOANGEL_HTTP_CONTROL_PORT` set the ports (9400 and
-9401 by default). Every other setting keeps its default unless a file changes it.
+9401 by default). `AUTOANGEL_LEARNING_DURATION` (seconds, default 86400) and
+`AUTOANGEL_LEARNING_CYCLES` (default 2) set how long a new Series learns before it
+alerts. Every other setting keeps its default unless a file changes it.
 
 Secrets can come from the environment instead of the file, so they stay out of the
 file: `AUTOANGEL_INGEST_TOKEN`, `AUTOANGEL_INGEST_PASSWORD`,

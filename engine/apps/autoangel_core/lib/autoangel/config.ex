@@ -253,7 +253,9 @@ defmodule Autoangel.Config do
     {[:storage, :backend], "AUTOANGEL_STORAGE_BACKEND", :string},
     {[:storage, :connection], "AUTOANGEL_STORAGE_CONNECTION", :string},
     {[:http, :ingest_port], "AUTOANGEL_HTTP_INGEST_PORT", :integer},
-    {[:http, :control_port], "AUTOANGEL_HTTP_CONTROL_PORT", :integer}
+    {[:http, :control_port], "AUTOANGEL_HTTP_CONTROL_PORT", :integer},
+    {[:learning, :duration], "AUTOANGEL_LEARNING_DURATION", :integer},
+    {[:learning, :cycles], "AUTOANGEL_LEARNING_CYCLES", :integer}
   ]
 
   defp safe_apply_secret_env(config, env) do
