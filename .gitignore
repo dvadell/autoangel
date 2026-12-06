@@ -4,3 +4,4 @@ target/
 *.ez
 erl_crash.dump
 cover/
+scripts/demo/data/
