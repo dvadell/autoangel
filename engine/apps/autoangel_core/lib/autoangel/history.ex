@@ -67,7 +67,10 @@ defmodule Autoangel.History do
   defp do_read(backend, handle, ids, from, to, resolution),
     do: outcome(backend.read_aggregates(handle, ids, from, to, resolution))
 
-  defp outcome({:ok, rows}), do: {:ok, rows}
+  # The database backend returns each row as a list; callers match on tuples.
+  defp outcome({:ok, rows}),
+    do: {:ok, Enum.map(rows, fn row -> if is_list(row), do: List.to_tuple(row), else: row end)}
+
   defp outcome({:retryable, reason}), do: {:error, reason}
   defp outcome({:permanent, reason}), do: {:error, reason}
 

@@ -52,6 +52,21 @@ defmodule Autoangel.HistoryTest do
     end
   end
 
+  defmodule ListRowBackend do
+    # Like the database backend: every row is a list.
+    def read_aggregates(_handle, _ids, _from, _to, _resolution),
+      do: {:ok, [[<<1::128>>, 3_600_000, 1.0, 2.0, 1.5, 6]]}
+  end
+
+  test "rows the backend returns as lists reach the caller as tuples" do
+    assert {:ok, [{<<1::128>>, 3_600_000, 1.0, 2.0, 1.5, 6}]} =
+             History.read([<<1::128>>], 0, @day,
+               backend: ListRowBackend,
+               handle: :h,
+               resolution: :hour
+             )
+  end
+
   test "an hourly read uses the aggregate reader" do
     assert {:ok, []} =
              History.read([<<1::128>>], 0, @day,
