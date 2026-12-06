@@ -47,7 +47,8 @@ AUTOANGEL_STORAGE_CONNECTION=ecto://user:pass@host:5432/autoangel \
 `AUTOANGEL_HTTP_INGEST_PORT` and `AUTOANGEL_HTTP_CONTROL_PORT` set the ports (9400 and
 9401 by default). `AUTOANGEL_LEARNING_DURATION` (seconds, default 86400) and
 `AUTOANGEL_LEARNING_CYCLES` (default 2) set how long a new Series learns before it
-alerts. Every other setting keeps its default unless a file changes it.
+alerts. `AUTOANGEL_SEASONALITY_INTERVAL` (seconds, default 21600) sets how often the
+Engine looks for daily and weekly patterns. Every other setting keeps its default unless a file changes it.
 
 Secrets can come from the environment instead of the file, so they stay out of the
 file: `AUTOANGEL_INGEST_TOKEN`, `AUTOANGEL_INGEST_PASSWORD`,
@@ -67,7 +68,7 @@ file: `AUTOANGEL_INGEST_TOKEN`, `AUTOANGEL_INGEST_PASSWORD`,
 | `[ingest_rate_limit]` | `rate` per second, `burst` | 50, 200 |
 | `[retention]` | `raw`, `aggregate`, `anomaly` (s) | 14 d, 390 d, 90 d |
 | `[compression]` | `age` (s) | 86400 |
-| `[seasonality]` | `threshold` (0 to 1) | 0.3 |
+| `[seasonality]` | `threshold` (0 to 1), `interval` (seconds) | 0.3, 21600 |
 | `[level_shift]` | `min_samples` | 10 |
 | `[drift]` | `threshold`, `window` | 3.0, 4096 |
 | top level | `sensitivity` (0.25 to 4.0), `heartbeat_interval` (s) | 1.0, 15 |

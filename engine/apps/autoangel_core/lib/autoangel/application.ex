@@ -51,6 +51,7 @@ defmodule Autoangel.Application do
              scrape_status_table: :autoangel_scrape_status,
              history: storage != :none,
              seasonality_threshold: get_in(config, [:seasonality, :threshold]) || 0.3,
+             seasonality_interval: 1_000 * (get_in(config, [:seasonality, :interval]) || 21_600),
              queue_capacity: 20_000,
              max_batch: 2,
              dispatcher: Autoangel.Alert.Dispatcher,

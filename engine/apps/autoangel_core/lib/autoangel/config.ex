@@ -20,7 +20,7 @@ defmodule Autoangel.Config do
     ingest_rate_limit: %{rate: 50, burst: 200},
     storage: %{backend: :none, password: nil},
     compression: %{age: 86_400},
-    seasonality: %{threshold: 0.3},
+    seasonality: %{threshold: 0.3, interval: 21_600},
     level_shift: %{min_samples: 10},
     drift: %{threshold: 3.0, window: 4_096},
     sensitivity: 1.0,
@@ -255,7 +255,8 @@ defmodule Autoangel.Config do
     {[:http, :ingest_port], "AUTOANGEL_HTTP_INGEST_PORT", :integer},
     {[:http, :control_port], "AUTOANGEL_HTTP_CONTROL_PORT", :integer},
     {[:learning, :duration], "AUTOANGEL_LEARNING_DURATION", :integer},
-    {[:learning, :cycles], "AUTOANGEL_LEARNING_CYCLES", :integer}
+    {[:learning, :cycles], "AUTOANGEL_LEARNING_CYCLES", :integer},
+    {[:seasonality, :interval], "AUTOANGEL_SEASONALITY_INTERVAL", :integer}
   ]
 
   defp safe_apply_secret_env(config, env) do
@@ -368,6 +369,7 @@ defmodule Autoangel.Config do
       {:compression_age, section(config, :compression)[:age], &positive_integer?/1},
       {:seasonality_threshold, section(config, :seasonality)[:threshold],
        &Seasonality.valid_threshold?/1},
+      {:seasonality_interval, section(config, :seasonality)[:interval], &positive_integer?/1},
       {:level_shift_min_samples, section(config, :level_shift)[:min_samples], &positive_integer?/1},
       {:drift_threshold, section(config, :drift)[:threshold], &positive_number?/1},
       {:drift_window, section(config, :drift)[:window], &(positive_integer?(&1) and &1 <= 65_535)},

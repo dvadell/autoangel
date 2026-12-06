@@ -30,11 +30,13 @@ defmodule Autoangel.ConfigTest do
                "AUTOANGEL_HTTP_INGEST_PORT" => "9500",
                "AUTOANGEL_HTTP_CONTROL_PORT" => "9501",
                "AUTOANGEL_LEARNING_DURATION" => "600",
-               "AUTOANGEL_LEARNING_CYCLES" => "3"
+               "AUTOANGEL_LEARNING_CYCLES" => "3",
+               "AUTOANGEL_SEASONALITY_INTERVAL" => "60"
              })
 
     assert config.storage.backend == :none
     assert config.learning == %{duration: 600, cycles: 3}
+    assert config.seasonality.interval == 60
     assert config.storage.connection == "ecto://u:p@127.0.0.1:5432/d"
     assert config.http == %{ingest_port: 9500, control_port: 9501}
   end
@@ -176,7 +178,7 @@ defmodule Autoangel.ConfigTest do
 
   test "detection settings have defaults and are validated" do
     {:ok, config} = Config.load("\n", %{})
-    assert config.seasonality == %{threshold: 0.3}
+    assert config.seasonality == %{threshold: 0.3, interval: 21_600}
     assert config.level_shift == %{min_samples: 10}
     assert config.drift == %{threshold: 3.0, window: 4_096}
     assert config.sensitivity == 1.0
