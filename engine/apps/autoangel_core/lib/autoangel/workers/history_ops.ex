@@ -41,7 +41,10 @@ defmodule Autoangel.Workers.HistoryOps do
   @doc """
   The seasonality analysis of the given Series (`%{series_id => key}`), run in a
   background Task: reads 1-hour aggregates for the last 15 days and decides per
-  Series. Returns `{:ok, %{key => :clear | {:install, period, cells}}}`; a read
+  Series. `:since` (`%{key => ts_ms}`) gives a Series' last level shift: the
+  hours before it are moved by the size of the shift, so the pattern keeps its
+  shape and takes the new level. Returns
+  `{:ok, %{key => :keep | :clear | {:install, period, cells}}}`; a read
   failure is `{:error, reason}` and leaves every Baseline unchanged.
   """
   @spec analyse_seasonality(%{binary() => term()}, integer(), keyword()) ::
@@ -49,6 +52,7 @@ defmodule Autoangel.Workers.HistoryOps do
   def analyse_seasonality(ids_to_keys, now_ms, opts) do
     {range, _} = History.defaults()
     threshold = Keyword.get(opts, :threshold, Seasonality.default_threshold())
+    {since, opts} = Keyword.pop(opts, :since, %{})
 
     case History.read(Map.keys(ids_to_keys), now_ms - range, now_ms, [{:resolution, :hour} | opts]) do
       {:ok, rows} ->
@@ -56,7 +60,7 @@ defmodule Autoangel.Workers.HistoryOps do
 
         decisions =
           for {id, key} <- ids_to_keys, into: %{} do
-            {key, Seasonality.analyse(Map.get(hourly, id, []), threshold: threshold)}
+            {key, decide(Map.get(hourly, id, []), Map.get(since, key), threshold)}
           end
 
         {:ok, decisions}
@@ -72,7 +76,9 @@ defmodule Autoangel.Workers.HistoryOps do
   and records the period so learning ends after the configured number of cycles.
   A state that cannot be decoded is left as it is.
   """
-  @spec apply_decision(map(), :clear | {:install, 24 | 168, list()}) :: map()
+  @spec apply_decision(map(), :keep | :clear | {:install, 24 | 168, list()}) :: map()
+  def apply_decision(entry, :keep), do: entry
+
   def apply_decision(entry, :clear) do
     case Seasonality.clear(entry.kernel_state) do
       {:ok, state} -> %{entry | kernel_state: state, meta: %{entry.meta | seasonal: nil}}
@@ -89,5 +95,48 @@ defmodule Autoangel.Workers.HistoryOps do
       {:error, _} ->
         entry
     end
+  end
+
+  # The stored hours lag the live Samples. Until an hour after the last level
+  # shift is stored, the kernel's own (already shifted) Baseline is kept.
+  defp decide(hourly, shift_ts, threshold) do
+    if is_integer(shift_ts) and
+         not Enum.any?(hourly, fn {hour, _} -> hour * @hour_ms >= shift_ts end),
+       do: :keep,
+       else: Seasonality.analyse(level_adjust(hourly, shift_ts, threshold), threshold: threshold)
+  end
+
+  @doc """
+  Moves the hours before the level shift at `ts` by the median gap between the
+  hours after it and the old pattern. The hours after it are kept as they are,
+  so the pattern keeps its shape and takes the new level. With no shift, or no
+  pattern before it, the hours are returned unchanged.
+  """
+  @spec level_adjust([{integer(), number()}], integer() | nil, number()) ::
+          [{integer(), number()}]
+  def level_adjust(hourly, nil, _threshold), do: hourly
+
+  def level_adjust(hourly, ts, threshold) do
+    {old, new} = Enum.split_with(hourly, fn {hour, _} -> hour * @hour_ms < ts end)
+
+    with [_ | _] <- new,
+         {:install, period, cells} <- Seasonality.analyse(old, threshold: threshold) do
+      delta =
+        median(for {hour, value} <- new, do: value - Enum.at(cells, Integer.mod(hour, period)).med)
+
+      Enum.map(old, fn {hour, value} -> {hour, value + delta} end) ++ new
+    else
+      _ -> hourly
+    end
+  end
+
+  defp median(values) do
+    sorted = Enum.sort(values)
+    n = length(sorted)
+    middle = div(n, 2)
+
+    if rem(n, 2) == 1,
+      do: Enum.at(sorted, middle),
+      else: (Enum.at(sorted, middle - 1) + Enum.at(sorted, middle)) / 2
   end
 end

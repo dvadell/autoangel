@@ -219,10 +219,12 @@ def check(dataset, name=None, truth=None, live_from=0):
             saved = json.load(handle)
         name, truth, live_from = saved["name"], saved["truth"], saved["live_from"]
     rows = sql(
-        "SELECT extract(epoch FROM a.start_time)::bigint * 1000, a.status, round(coalesce(a.score,0)::numeric,1) "
+        "SELECT extract(epoch FROM a.start_time)::bigint * 1000, a.status, round(coalesce(a.score,0)::numeric,1), "
+        "a.kind, coalesce(a.baseline_type, '-'), round(coalesce(a.observed,0)::numeric,1), "
+        "round(coalesce(a.expected_lower,0)::numeric,1), round(coalesce(a.expected_upper,0)::numeric,1) "
         f"FROM anomalies a JOIN series s ON s.id = a.series_id WHERE s.name = '{name}' ORDER BY a.start_time;"
     )
-    found = [(int(r[0]), r[1], r[2]) for r in rows]
+    found = [(int(r[0]), r[1], r[2], *r[3:8]) for r in rows]
     slack = 30 * 60 * 1000
     print(f"\n{dataset}: the Engine recorded {len(found)} anomalies")
     missed = 0
@@ -233,7 +235,11 @@ def check(dataset, name=None, truth=None, live_from=0):
         stamp = dt.datetime.fromtimestamp(a / 1000, UTC).strftime("%Y-%m-%d %H:%M")
         if hits:
             lag = (hits[0][0] - a) / 60000
-            print(f"  FOUND   {label:<12} at {stamp} UTC (first flag {lag:+.0f} min, score {hits[0][2]})")
+            kinds = ", ".join(sorted({h[3] for h in hits}))
+            print(
+                f"  FOUND   {label:<12} at {stamp} UTC "
+                f"(first flag {lag:+.0f} min, score {hits[0][2]}, {kinds})"
+            )
         else:
             missed += 1
             print(f"  MISSED  {label:<12} at {stamp} UTC")
@@ -246,7 +252,11 @@ def check(dataset, name=None, truth=None, live_from=0):
         extra = [f for f in extra if not any(a <= f[0] <= b for _, a, b in truth)]
     for f in extra:
         stamp = dt.datetime.fromtimestamp(f[0] / 1000, UTC).strftime("%Y-%m-%d %H:%M")
-        print(f"  EXTRA   anomaly at {stamp} UTC (score {f[2]}) is not a planted or marked one")
+        kind, baseline, observed, lower, upper = f[3:8]
+        print(
+            f"  EXTRA   {kind} at {stamp} UTC (score {f[2]}, {baseline}, "
+            f"value {observed} vs {lower}..{upper}) is not a planted or marked one"
+        )
     strict = dataset == "synthetic"
     ok = missed == 0 and (not strict or not extra)
     print(("PASS" if ok else "FAIL") + f": {len(truth) - missed}/{len(truth)} found, {len(extra)} extra")

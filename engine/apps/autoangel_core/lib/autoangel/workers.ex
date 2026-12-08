@@ -499,12 +499,21 @@ defmodule Autoangel.Workers.Worker do
 
     if map_size(ids_to_keys) > 0 do
       now = state.now.()
+
+      since =
+        for {_id, key} <- ids_to_keys,
+            %{meta: %{shift_ts: ts}} when ts != nil <- [state.series[key]],
+            into: %{},
+            do: {key, ts}
+
       threshold = state.seasonality_threshold
 
       History.async(
         "seasonality",
         Map.values(ids_to_keys),
-        fn -> HistoryOps.analyse_seasonality(ids_to_keys, now, threshold: threshold) end,
+        fn ->
+          HistoryOps.analyse_seasonality(ids_to_keys, now, threshold: threshold, since: since)
+        end,
         reply_to: self()
       )
     end

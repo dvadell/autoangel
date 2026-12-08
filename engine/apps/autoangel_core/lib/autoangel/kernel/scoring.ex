@@ -84,13 +84,15 @@ defmodule Autoangel.Kernel.Scoring do
           {result, window, level, longterm} =
             track_changes(result, window, state, observed, ts, params)
 
+          seasonal = shift_seasonal(state.seasonal, result)
+
           {%{
              state
              | kind: kind,
                window: window,
                level: level,
                longterm: longterm,
-               seasonal: update_seasonal(state.seasonal, ts, observed),
+               seasonal: learn_seasonal(seasonal, ts, observed, result, params),
                head: 0,
                capacity: params.window_size,
                prev: latest_prev(previous, {ts, value}),
@@ -149,12 +151,14 @@ defmodule Autoangel.Kernel.Scoring do
       window_mad =
         if window == [], do: 0.0, else: median(Enum.map(window, &safe_abs_diff(&1, window_med)))
 
-      # A per-phase Baseline replaces the rolling median; its spread is never
-      # narrower than the recent raw spread (cells hold hourly means).
+      # A per-phase Baseline replaces the rolling median. Its spread is never
+      # narrower than the recent short-term noise (cells hold hourly means). The
+      # noise comes from successive differences, so the slow seasonal wave inside
+      # the window does not widen it.
       {med, mad, baseline_type} =
         case cell do
           nil -> {window_med, window_mad, :robust}
-          {cell, type} -> {cell.med, max(window_mad, cell.mad), type}
+          {cell, type} -> {cell.med, max(step_noise(window), cell.mad), type}
         end
 
       scale =
@@ -183,6 +187,18 @@ defmodule Autoangel.Kernel.Scoring do
       |> Map.put(:scale, scale)
     end
 
+    # Robust noise level from successive differences, in the same units as a MAD.
+    defp step_noise(window) when length(window) < 3, do: 0.0
+
+    defp step_noise(window) do
+      diffs =
+        window
+        |> Enum.chunk_every(2, 1, :discard)
+        |> Enum.map(fn [a, b] -> safe_abs_diff(b, a) end)
+
+      median(diffs) / :math.sqrt(2.0)
+    end
+
     # --- level shift (CUSUM) and drift --------------------------------------------
 
     @reset_level %{
@@ -197,9 +213,13 @@ defmodule Autoangel.Kernel.Scoring do
       do: {result, window, state.level, state.longterm}
 
     defp track_changes(result, window, state, observed, ts, params) do
+      # On a seasonal Baseline the CUSUM tracks the gap to the cell, because the
+      # raw values follow the pattern and their mean says nothing about a shift.
+      tracked = if seasonal?(result), do: observed - center(result), else: observed
+
       {level, candidate} =
         if mature?(window, params),
-          do: cusum(state.level, Map.get(result, :z, 0.0), observed, ts, params),
+          do: cusum(state.level, Map.get(result, :z, 0.0), tracked, ts, params),
           else: {@reset_level, nil}
 
       if candidate && confirmed?(candidate, result, window, params) do
@@ -207,9 +227,10 @@ defmodule Autoangel.Kernel.Scoring do
         # long-term reference from them (Requirements 13.3, 13.4).
         window = Enum.take(window, -candidate.count)
         sketch = Sketch.from_values(window, params.longterm_window)
+        shift = candidate |> Map.delete(:next) |> as_level(result)
 
-        {result |> Map.put(:level_shift, Map.delete(candidate, :next)) |> Map.put(:drift, nil),
-         window, @reset_level, to_longterm(sketch)}
+        {result |> Map.put(:level_shift, shift) |> Map.put(:drift, nil), window, @reset_level,
+         to_longterm(sketch)}
       else
         level = if candidate, do: candidate.next, else: level
         sketch = Sketch.add(longterm_centroids(state.longterm), observed, params.longterm_window)
@@ -227,6 +248,31 @@ defmodule Autoangel.Kernel.Scoring do
     # median sits at least one robust sigma away from the old Baseline, on the
     # side of the shift.
     defp confirmed?(candidate, result, window, params) do
+      if seasonal?(result),
+        do: confirmed_gap?(candidate, result, params),
+        else: confirmed_raw?(candidate, result, window, params)
+    end
+
+    # The mean gap to the seasonal cells is at least one robust sigma, and so is
+    # the gap of the latest Sample: after a burst (a spike, a dropout) the values
+    # are back on the pattern while the mean gap is still large.
+    defp confirmed_gap?(candidate, result, params) do
+      offset = candidate.level / max(result.scale, params.scale_floor)
+      z = Map.get(result, :z, 0.0)
+
+      if candidate.direction == :up,
+        do: offset >= 1.0 and z >= 1.0,
+        else: offset <= -1.0 and z <= -1.0
+    end
+
+    # The seasonal candidate holds the mean gap; report it as a level as well.
+    defp as_level(shift, result) do
+      if seasonal?(result),
+        do: %{shift | level: center(result) + shift.level} |> Map.put(:gap, shift.level),
+        else: shift
+    end
+
+    defp confirmed_raw?(candidate, result, window, params) do
       recent = Enum.take(window, -params.level_shift_min_samples)
       center = (result.lower + result.upper) / 2
       offset = (median(recent) - center) / max(result.scale, params.scale_floor)
@@ -246,6 +292,12 @@ defmodule Autoangel.Kernel.Scoring do
     end
 
     defp advance(level, {pos, neg}, observed, ts, params) do
+      # The change starts where the leading side of the CUSUM last left zero, so
+      # the pending level holds only Samples after the change.
+      restart? =
+        (pos >= neg and level.cusum_pos == 0.0) or (neg > pos and level.cusum_neg == 0.0)
+
+      level = if restart?, do: %{level | pending: 0, pending_level: 0.0}, else: level
       pending = min(level.pending + 1, 65_535)
       first = if level.pending == 0, do: ts, else: level.pending_first_ts
       mean = (level.pending_level * level.pending + observed) / pending
@@ -301,12 +353,35 @@ defmodule Autoangel.Kernel.Scoring do
     defp seasonal_cell(%State{seasonal: nil}, _ts), do: nil
 
     defp seasonal_cell(%State{seasonal: %{period: period, cells: cells}}, ts) do
-      cell = Enum.at(cells, phase(ts, period))
+      index = phase(ts, period)
+      cell = Enum.at(cells, index)
 
       if cell && cell.n >= @min_cell_samples,
         do: {cell, if(period == 24, do: :seasonal_daily, else: :seasonal_weekly)},
         else: nil
     end
+
+    # A confirmed level shift moves every per-phase cell by the size of the shift,
+    # so the daily shape stays and only its level changes (Requirement 13.3). On a
+    # seasonal Baseline the pending level is the mean gap to the cells.
+    defp shift_seasonal(%{cells: cells} = seasonal, %{level_shift: shift} = result) do
+      delta = Map.get(shift, :gap, shift.level - center(result))
+      %{seasonal | cells: Enum.map(cells, &%{&1 | med: &1.med + delta})}
+    end
+
+    defp shift_seasonal(seasonal, _result), do: seasonal
+
+    # Anomalous Samples are not learned, so one spike does not widen its cell.
+    defp learn_seasonal(seasonal, _ts, _observed, %{score: score}, params)
+         when is_number(score) and score >= params.score_threshold,
+         do: seasonal
+
+    defp learn_seasonal(seasonal, ts, observed, _result, _params),
+      do: update_seasonal(seasonal, ts, observed)
+
+    defp center(result), do: (result.lower + result.upper) / 2
+
+    defp seasonal?(%{baseline_type: type}), do: type in [:seasonal_daily, :seasonal_weekly]
 
     defp update_seasonal(nil, _ts, _value), do: nil
     defp update_seasonal(seasonal, _ts, nil), do: seasonal

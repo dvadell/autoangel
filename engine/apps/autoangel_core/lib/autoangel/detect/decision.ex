@@ -40,6 +40,7 @@ defmodule Autoangel.Detect.Decision do
               open_missing: nil,
               open_drift: nil,
               seasonal: nil,
+              shift_ts: nil,
               direction_override: nil,
               sensitivity_override: nil,
               warming?: false,
@@ -149,7 +150,15 @@ defmodule Autoangel.Detect.Decision do
         learning?(closed)
       )
 
-    meta = %{closed | open_value_anomaly: anomaly, run: nil, calm_run: nil, open_drift: nil}
+    meta = %{
+      closed
+      | open_value_anomaly: anomaly,
+        run: nil,
+        calm_run: nil,
+        open_drift: nil,
+        shift_ts: shift.start_ts
+    }
+
     {meta, events ++ [{:anomaly_started, anomaly}], true}
   end
 

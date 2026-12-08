@@ -142,10 +142,19 @@ defmodule Autoangel.Detect.SeasonalityTest do
       state = State.encode(State.new(kind: :gauge))
       {:ok, state} = Seasonality.install(state, 24, cells)
       ts = (@base_hour + 3 + 24 * 9) * @hour
-      {:ok, state, _} = Scoring.Elixir.score(state, [{ts, 120.0, :gauge}], %Params{})
+      index = Integer.mod(@base_hour + 3, 24)
+      normal = Enum.at(cells, index).med
+      {:ok, state, _} = Scoring.Elixir.score(state, [{ts, normal, :gauge}], %Params{})
       {:ok, decoded} = State.decode(state)
-      cell = Enum.at(decoded.seasonal.cells, Integer.mod(@base_hour + 3, 24))
-      assert cell.n == 6
+      assert Enum.at(decoded.seasonal.cells, index).n == 6
+
+      # An anomalous Sample is not learned, so one spike does not widen its cell.
+      {:ok, state, [spike]} =
+        Scoring.Elixir.score(state, [{ts + 60_000, normal * 5, :gauge}], %Params{})
+
+      assert spike.score >= %Params{}.score_threshold
+      {:ok, decoded} = State.decode(state)
+      assert Enum.at(decoded.seasonal.cells, index).n == 6
     end
   end
 
