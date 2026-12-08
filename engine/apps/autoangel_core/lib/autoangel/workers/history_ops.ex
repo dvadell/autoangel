@@ -71,6 +71,21 @@ defmodule Autoangel.Workers.HistoryOps do
   end
 
   @doc """
+  Runs `analyse_seasonality/3` once per group (`%{end_ms => [{series_id, key}]}`)
+  and merges the decisions. The first read failure is returned as it is.
+  """
+  @spec analyse_groups(%{integer() => [{binary(), term()}]}, keyword()) ::
+          {:ok, map()} | {:error, term()}
+  def analyse_groups(groups, opts) do
+    Enum.reduce_while(groups, {:ok, %{}}, fn {end_ms, pairs}, {:ok, acc} ->
+      case analyse_seasonality(Map.new(pairs), end_ms, opts) do
+        {:ok, decisions} -> {:cont, {:ok, Map.merge(acc, decisions)}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  @doc """
   Applies a seasonality decision to a Series entry (`kernel_state` and `meta`).
   `:clear` falls back to the robust Baseline; an install sets the per-phase cells
   and records the period so learning ends after the configured number of cycles.

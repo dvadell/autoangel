@@ -508,11 +508,16 @@ defmodule Autoangel.Workers.Worker do
 
       threshold = state.seasonality_threshold
 
+      # The history window ends at each Series' latest Sample, not the wall clock,
+      # so backfilled data is analysed too. Series are read in groups by that hour.
+      groups =
+        Enum.group_by(ids_to_keys, fn {_id, key} -> anchor(state.series[key], now) end)
+
       History.async(
         "seasonality",
         Map.values(ids_to_keys),
         fn ->
-          HistoryOps.analyse_seasonality(ids_to_keys, now, threshold: threshold, since: since)
+          HistoryOps.analyse_groups(groups, threshold: threshold, since: since)
         end,
         reply_to: self()
       )
@@ -520,6 +525,15 @@ defmodule Autoangel.Workers.Worker do
 
     state
   end
+
+  # The end of a Series' history window: its latest Sample rounded up to the
+  # hour, and never later than now.
+  defp anchor(%{meta: %{latest_ts: ts}}, now) when is_integer(ts) do
+    hour = 3_600_000
+    min((Integer.floor_div(ts, hour) + 1) * hour, now)
+  end
+
+  defp anchor(_entry, now), do: now
 
   defp apply_seasonality(state, decisions) do
     series =
