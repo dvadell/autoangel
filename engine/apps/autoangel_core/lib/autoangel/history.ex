@@ -9,7 +9,7 @@ defmodule Autoangel.History do
   ever issued: `read/4` answers `{:error, :no_storage}` without touching a backend.
 
   Every read is clamped before it reaches the backend: the range to
-  `max_range_ms` (default 15 days) ending at `to`, and the Series to
+  `max_range_ms` (default 4 weeks) ending at `to`, and the Series to
   `max_series` (default 200).
 
   The backend handle comes from the `Autoangel.History.Server` (started with the
@@ -21,7 +21,8 @@ defmodule Autoangel.History do
 
   alias Autoangel.History.Server
 
-  @default_range_ms 15 * 86_400_000
+  # Four weeks, so a weekly pattern is seen at least four times.
+  @default_range_ms 28 * 86_400_000
   @default_series 200
 
   @type row :: {binary(), integer(), number()}
@@ -160,7 +161,7 @@ defmodule Autoangel.History do
   end
 
   @doc """
-  Seeds the Correlator's pair table from Anomalies stored in the last 15 days.
+  Seeds the Correlator's pair table from Anomalies stored in the last 4 weeks.
   Runs as a background Task; does nothing without a storage backend.
   """
   @spec seed_pairs(keyword()) :: {:ok, pid()} | {:error, term()}

@@ -40,7 +40,7 @@ defmodule Autoangel.Workers.HistoryOps do
 
   @doc """
   The seasonality analysis of the given Series (`%{series_id => key}`), run in a
-  background Task: reads 1-hour aggregates for the last 15 days and decides per
+  background Task: reads 1-hour aggregates for the last 4 weeks and decides per
   Series. `:since` (`%{key => ts_ms}`) gives a Series' last level shift: the
   hours before it are moved by the size of the shift, so the pattern keeps its
   shape and takes the new level. Returns

@@ -19,7 +19,7 @@ defmodule Autoangel.HistoryTest do
   end
 
   # Feature: v1, Property 41: History reads stay within bounds
-  property "every read asks for at most 200 Series and 15 days, ending where requested" do
+  property "every read asks for at most 200 Series and 4 weeks, ending where requested" do
     check all(
             count <- integer(0..500),
             to <- integer(0..(1_000 * @day)),
@@ -36,7 +36,7 @@ defmodule Autoangel.HistoryTest do
       assert {:ok, _rows} = History.read(ids, from, to, opts)
 
       limit_series = max_series || 200
-      limit_range = (max_range_days || 15) * @day
+      limit_range = (max_range_days || 28) * @day
 
       if count == 0 do
         refute_received {:read, _, _, _, _}
@@ -193,7 +193,7 @@ defmodule Autoangel.HistoryTest do
         )
 
       assert_receive {:read, :anomaly_events, [], from, 10_000}, 1_000
-      assert from == 10_000 - 15 * @day
+      assert from == 10_000 - 28 * @day
       assert eventually(fn -> Autoangel.Correlate.pairs(correlate) == [{{:a, :b}, 1}] end)
     end
   end

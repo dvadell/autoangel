@@ -157,7 +157,7 @@ class Pusher:
         sys.exit("push failed: the Engine kept refusing (rate limit or overload)")
 
 
-def send(pusher, name, points, dataset, label):
+def send(pusher, name, points, dataset, label, refresh=False):
     started = time.time()
     for n, (ts, value) in enumerate(points, 1):
         pusher.push(name, ts, value, dataset)
@@ -165,8 +165,16 @@ def send(pusher, name, points, dataset, label):
             wait = n / RATE - (time.time() - started)
             if wait > 0:
                 time.sleep(wait)
+        if refresh and n % 100 == 0:
+            refresh_hourly()
         if n % 500 == 0 or n == len(points):
             print(f"  {label}: {n}/{len(points)}")
+
+
+def refresh_hourly():
+    # The hourly summary the Engine reads for patterns is refreshed once an hour by
+    # the database. The demo plays days in minutes, so it refreshes it itself.
+    sql("CALL refresh_continuous_aggregate('samples_1h', NULL, NULL);")
 
 
 def truth_path(dataset):
@@ -180,13 +188,11 @@ def play(dataset):
     pusher = Pusher()
     send(pusher, name, points[:train], dataset, "history")
     time.sleep(5)  # let the Engine write the history to the database
-    # The hourly summary the Engine reads for patterns is refreshed once an hour by
-    # the database. Refresh it now, so the demo does not wait for that hour.
-    sql("CALL refresh_continuous_aggregate('samples_1h', NULL, NULL);")
+    refresh_hourly()
     settle = float(os.environ.get("AUTOANGEL_DEMO_SETTLE", "30"))
     print(f"waiting {settle:.0f}s so the Engine can find the daily pattern ...")
     time.sleep(settle)
-    send(pusher, name, points[train:], dataset, "live")
+    send(pusher, name, points[train:], dataset, "live", refresh=True)
     time.sleep(10)  # let the Engine write its last results
     with open(truth_path(dataset), "w") as handle:
         json.dump({"name": name, "truth": truth, "live_from": points[train][0]}, handle)

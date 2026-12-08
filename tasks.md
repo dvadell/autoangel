@@ -730,7 +730,7 @@ Languages follow the design: Elixir/OTP for the Engine, Console and Replay_Harne
 
 - [x] 33. Implement history reads and seasonality detection
   - [x]* 33.1 Implement `Autoangel.History.read/4` and background analysis tasks (P1)
-    - Clamp range (default 15 d) and Series count (default 200) before calling the backend; run reads as `Task`s under `Autoangel.Background.Supervisor`, never in Workers; log warnings naming Series and analysis on failure; issue no reads in Topology_A
+    - Clamp range (default 4 weeks) and Series count (default 200) before calling the backend; run reads as `Task`s under `Autoangel.Background.Supervisor`, never in Workers; log warnings naming Series and analysis on failure; issue no reads in Topology_A
     - Seed the pair co-occurrence table from stored anomalies at startup (deep correlation)
     - _Requirements: 37.1, 37.2, 37.3, 37.4, 37.5, 37.6_
 
