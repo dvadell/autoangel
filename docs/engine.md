@@ -111,6 +111,30 @@ Without TLS on a network you do not control, every token crosses it in clear tex
 The listeners bind to all addresses, so close the two ports at the firewall or the
 container network, and publish only what the proxy needs.
 
+## Inspecting a Series (Control_API)
+
+Two read-only calls on the Control_API port, with the Control_API token. Both take
+the Series as `{"series": {"name": ..., "labels": {...}}}`, change nothing and store
+nothing. They answer 400 naming a bad field, 404 when the Engine does not hold the
+Series, and 503 while it starts.
+
+`POST /api/v1/evaluate` scores a test value. Add `"value"` (a number) and, if you
+want, `"timestamp"` (ms; default now). The answer's `evaluation` has `score`,
+`threshold`, `anomalous`, `lower` and `upper` (the normal range), `baseline`
+(`robust`, `seasonal_daily` or `seasonal_weekly`) and `learning`. Persistence is not
+applied: one value alone never opens an anomaly.
+
+```sh
+curl -H "Authorization: Bearer $AUTOANGEL_CONTROL_API_TOKEN" \
+  -d '{"series":{"name":"wave","labels":{"job":"test"}},"value":10}' \
+  http://127.0.0.1:9401/api/v1/evaluate
+```
+
+`POST /api/v1/series/detail` describes the Series: `status`, `warming`,
+`first_ts`, `latest_ts`, `latest_value`, `typical_interval_ms`,
+`learning_ends_at`, `seasonality` (`period`, `period_hours`, `strength`, or null),
+`last_level_shift_ts`, `open_anomaly_since`, `direction` and `sensitivity`.
+
 ## The read-only database role
 
 The Console reads the database with a role that cannot write. `docs/readonly-role.sql`

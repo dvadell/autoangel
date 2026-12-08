@@ -298,4 +298,166 @@ defmodule Console.LiveTest do
       assert render(view) =~ "Not applied: the Engine is not ready."
     end
   end
+
+  describe "series info" do
+    test "shows the stored first and last samples and the Engine's view", %{conn: conn} do
+      first = ~U[2026-12-01 00:00:00.000000Z]
+      last = ~U[2026-12-08 12:00:00.000000Z]
+
+      FakeData.put(
+        series: [@other],
+        heartbeat: DateTime.utc_now(),
+        edges: %{first: %{ts: first, value: 0.5}, last: %{ts: last, value: -1.0}}
+      )
+
+      FakeEngine.put(
+        ready: true,
+        test_pid: self(),
+        detail_result:
+          {:ok,
+           %{
+             "status" => "healthy",
+             "warming" => false,
+             "first_ts" => DateTime.to_unix(first, :millisecond),
+             "latest_ts" => DateTime.to_unix(last, :millisecond),
+             "latest_value" => -1.0,
+             "typical_interval_ms" => 60_000,
+             "seasonality" => %{"period" => "daily", "period_hours" => 24, "strength" => 0.82},
+             "direction" => "both"
+           }}
+      )
+
+      {:ok, view, _} = live(conn, "/series/#{@other.id}")
+      assert view |> element("#first-value") |> render() =~ "0.5 at 2026-12-01 00:00:00 UTC"
+      assert view |> element("#last-value") |> render() =~ "-1.0 at 2026-12-08 12:00:00 UTC"
+      assert view |> element("#detail-status") |> render() =~ "healthy"
+      assert view |> element("#detail-pattern") |> render() =~ "daily (match 0.82)"
+      assert render(view) =~ "60 s"
+    end
+
+    test "says when the Engine does not hold the Series, and when there is no pattern", %{
+      conn: conn
+    } do
+      {:ok, view, _} = live(conn, "/series/#{@other.id}")
+      assert view |> element("#detail-error") |> render() =~ "does not hold this Series yet"
+      assert view |> element("#first-value") |> render() =~ "—"
+
+      FakeEngine.put(
+        ready: true,
+        detail_result:
+          {:ok, %{"status" => "learning", "learning_ends_at" => 0, "seasonality" => nil}}
+      )
+
+      view |> element("#series-info button") |> render_click()
+      assert view |> element("#detail-status") |> render() =~ "learning until 1970-01-01"
+      assert view |> element("#detail-pattern") |> render() =~ "none found"
+    end
+
+    test "a database error is shown and the page still works", %{conn: conn} do
+      {:ok, view, _} = live(conn, "/series/#{@other.id}")
+      FakeData.put(series: [@other], heartbeat: DateTime.utc_now(), fail: true)
+      view |> element("#series-info button") |> render_click()
+      assert render(view) =~ "The stored samples could not be read."
+    end
+  end
+
+  describe "test a value" do
+    test "sends the value and time to the Engine and shows the verdict", %{conn: conn} do
+      FakeEngine.put(
+        ready: true,
+        test_pid: self(),
+        evaluate_result:
+          {:ok,
+           %{
+             "scored" => true,
+             "anomalous" => true,
+             "score" => 98.5,
+             "threshold" => 75.0,
+             "lower" => -6.2,
+             "upper" => 6.2,
+             "baseline" => "robust",
+             "timestamp" => 0,
+             "learning" => false
+           }}
+      )
+
+      {:ok, view, _} = live(conn, "/series/#{@other.id}")
+
+      html =
+        view
+        |> form("#test-value-form", %{"value" => "10", "at" => "2026-12-08T10:30"})
+        |> render_submit()
+
+      assert_received {:evaluate,
+                       %{"series" => %{"name" => "cpu_load", "labels" => %{"host" => "Web1"}}},
+                       10.0, ms}
+
+      assert ms == DateTime.to_unix(~U[2026-12-08 10:30:00Z], :millisecond)
+      assert html =~ "Anomalous"
+      assert html =~ "-6.2 to 6.2"
+      assert html =~ "last 256 values"
+    end
+
+    test "an empty time means now, and a normal value says so", %{conn: conn} do
+      FakeEngine.put(
+        ready: true,
+        test_pid: self(),
+        evaluate_result:
+          {:ok,
+           %{
+             "scored" => true,
+             "anomalous" => false,
+             "score" => 10.0,
+             "threshold" => 75.0,
+             "lower" => 0.0,
+             "upper" => 1.0,
+             "baseline" => "seasonal_daily",
+             "timestamp" => 0,
+             "learning" => true
+           }}
+      )
+
+      {:ok, view, _} = live(conn, "/series/#{@other.id}")
+      html = view |> form("#test-value-form", %{"value" => " 0.5 ", "at" => ""}) |> render_submit()
+      assert_received {:evaluate, _, 0.5, nil}
+      assert view |> element("#test-verdict") |> render() =~ "Normal"
+      assert html =~ "same hour of the day"
+      assert html =~ "still learning"
+    end
+
+    test "bad input and Engine errors are shown and nothing is sent", %{conn: conn} do
+      {:ok, view, _} = live(conn, "/series/#{@other.id}")
+
+      html = view |> form("#test-value-form", %{"value" => "abc"}) |> render_submit()
+      assert html =~ "Not evaluated: enter a number"
+      refute_received {:evaluate, _, _, _}
+
+      html = view |> form("#test-value-form", %{"value" => "1", "at" => "soon"}) |> render_submit()
+      assert html =~ "enter the time as"
+
+      html = view |> form("#test-value-form", %{"value" => "1", "at" => ""}) |> render_submit()
+      assert html =~ "Not evaluated: not set."
+    end
+
+    test "the button is disabled and nothing is sent while the Engine is not ready", %{conn: conn} do
+      FakeEngine.put(ready: false, test_pid: self())
+      {:ok, view, _} = live(conn, "/series/#{@other.id}")
+      assert has_element?(view, "#test-value-form button[disabled]")
+      render_hook(view, "evaluate", %{"value" => "1"})
+      refute_received {:evaluate, _, _, _}
+      assert render(view) =~ "the Engine is not ready"
+    end
+
+    test "an unscored value shows the Engine's note", %{conn: conn} do
+      FakeEngine.put(
+        ready: true,
+        evaluate_result: {:ok, %{"scored" => false, "note" => "a counter is scored by its rate"}}
+      )
+
+      {:ok, view, _} = live(conn, "/series/#{@series.id}")
+      html = view |> form("#test-value-form", %{"value" => "1"}) |> render_submit()
+      assert html =~ "Not scored."
+      assert html =~ "a counter is scored by its rate"
+    end
+  end
 end

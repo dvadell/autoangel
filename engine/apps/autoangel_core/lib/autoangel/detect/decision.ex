@@ -41,6 +41,7 @@ defmodule Autoangel.Detect.Decision do
               open_drift: nil,
               seasonal: nil,
               shift_ts: nil,
+              seasonal_strength: nil,
               direction_override: nil,
               sensitivity_override: nil,
               warming?: false,
@@ -280,6 +281,37 @@ defmodule Autoangel.Detect.Decision do
         anomaly = %{anomaly | end_ms: recv_ms}
         meta = %{meta | open_missing: nil}
         {meta, [{:anomaly_resolved, anomaly}]}
+    end
+  end
+
+  @doc """
+  How one scored result would be judged, without changing anything: the
+  effective score threshold and whether the result is anomalous (score at or
+  above it, on the side the Series' direction watches). Persistence is not
+  applied: one Sample alone never opens an Anomaly.
+  """
+  @spec verdict(Meta.t() | map(), map(), config()) :: %{threshold: float(), anomalous?: boolean()}
+  def verdict(meta, result, cfg \\ %{}) do
+    meta = normalize_meta(meta)
+
+    %{
+      threshold: effective_threshold(meta, cfg),
+      anomalous?: anomalous?(meta, result, Map.get(result, :score), cfg)
+    }
+  end
+
+  @doc "When a learning Series becomes healthy (ms), or `nil` once it is healthy or has no data."
+  @spec learning_ends_at(Meta.t() | map(), config()) :: integer() | nil
+  def learning_ends_at(meta, cfg \\ %{}) do
+    case normalize_meta(meta) do
+      %{status: :learning, first_ts: first, seasonal: {_, period}} when is_integer(first) ->
+        first + config_get(cfg, [:learning, :cycles], 2) * period
+
+      %{status: :learning, first_ts: first} when is_integer(first) ->
+        first + config_get(cfg, [:learning, :duration], 86_400) * 1_000
+
+      _ ->
+        nil
     end
   end
 

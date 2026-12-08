@@ -28,7 +28,7 @@ defmodule Autoangel.History do
   @type row :: {binary(), integer(), number()}
 
   @doc "The default clamps: `{range_ms, series_count}`."
-  @spec defaults() :: {1_296_000_000, 200}
+  @spec defaults() :: {2_419_200_000, 200}
   def defaults, do: {@default_range_ms, @default_series}
 
   @doc """

@@ -208,7 +208,8 @@ defmodule Autoangel.Detect.SeasonalityTest do
                  handle: self()
                )
 
-      assert {:install, 24, _cells} = decisions.sine
+      assert {:install, 24, _cells, strength} = decisions.sine
+      assert strength >= 0.3
       assert decisions.flat == :clear
       assert_received {:read, :hour, _ids, _from, ^now}
     end

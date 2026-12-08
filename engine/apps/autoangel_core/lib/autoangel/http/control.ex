@@ -1,13 +1,16 @@
 defmodule Autoangel.HTTP.Control do
   @moduledoc """
-  Authenticated Control_API: health, readiness, Prometheus metrics and the
-  Feedback_Action endpoint `POST /api/v1/feedback` (Requirement 30).
+  Authenticated Control_API: health, readiness, Prometheus metrics, the
+  Feedback_Action endpoint `POST /api/v1/feedback` (Requirement 30), and the
+  read-only Series inspection endpoints `POST /api/v1/evaluate` and
+  `POST /api/v1/series/detail`.
   """
 
   import Plug.Conn
   alias Autoangel.Alert.{Dispatcher, PluginRunner}
-  alias Autoangel.{Auth, Boot, Exposition, Metrics}
+  alias Autoangel.{Auth, Boot, Exposition, Metrics, SeriesRegistry, Workers}
   alias Autoangel.HTTP.Listings
+  alias Autoangel.Workers.Worker
 
   @spec init(keyword()) :: keyword()
   def init(opts), do: Auth.init(Keyword.put(opts, :role, :control_api))
@@ -51,7 +54,88 @@ defmodule Autoangel.HTTP.Control do
       else: json(conn, 503, %{"error" => "engine starting"})
   end
 
+  # Read-only inspection of one Series: nothing is stored and no state changes.
+  defp route(%Plug.Conn{method: "POST", request_path: "/api/v1/evaluate"} = conn, opts),
+    do: inspect_request(conn, opts, :evaluate)
+
+  defp route(%Plug.Conn{method: "POST", request_path: "/api/v1/series/detail"} = conn, opts),
+    do: inspect_request(conn, opts, :detail)
+
   defp route(conn, _opts), do: send_resp(conn, 404, "not found")
+
+  # Body: {"series": {"name": ..., "labels": {...}}} and, for evaluate,
+  # "value" (a number) and an optional "timestamp" (ms; the Engine's now when
+  # absent). Responses: 200, 400 naming the invalid field, 404 when the Engine
+  # does not hold the Series, 503 while the Engine starts.
+  defp inspect_request(conn, opts, what) do
+    with true <- Keyword.get(opts, :ready_fun, &Boot.ready?/0).(),
+         {:ok, body, conn} <- read_feedback_body(conn),
+         {:ok, %{} = request} <- decode(body),
+         {:ok, key, series} <- series_key(request),
+         {:ok, call} <- inspect_call(what, request) do
+      conn |> answer_inspect(run_inspect(opts, key, call), what, series)
+    else
+      false -> json(conn, 503, %{"error" => "engine starting"})
+      {:too_large, conn} -> json(conn, 413, %{"error" => "body too large"})
+      {:invalid, field} -> json(conn, 400, invalid(field))
+      _ -> json(conn, 400, invalid("body"))
+    end
+  end
+
+  defp series_key(%{"series" => %{"name" => name} = series})
+       when is_binary(name) and name != "" do
+    labels = Map.get(series, "labels") || %{}
+
+    if is_map(labels) and Enum.all?(labels, fn {k, v} -> is_binary(k) and is_binary(v) end),
+      do: {:ok, SeriesRegistry.canonical_key(name, labels), %{"name" => name, "labels" => labels}},
+      else: {:invalid, "series"}
+  end
+
+  defp series_key(_request), do: {:invalid, "series"}
+
+  defp inspect_call(:detail, _request), do: {:ok, :detail}
+
+  defp inspect_call(:evaluate, request) do
+    value = Map.get(request, "value")
+    ts = Map.get(request, "timestamp")
+
+    cond do
+      not is_number(value) -> {:invalid, "value"}
+      not (is_nil(ts) or is_integer(ts)) -> {:invalid, "timestamp"}
+      true -> {:ok, {:evaluate, ts, value}}
+    end
+  end
+
+  defp run_inspect(opts, key, call) do
+    case Keyword.get(opts, :inspect_fun) do
+      fun when is_function(fun, 2) ->
+        fun.(key, call)
+
+      _ ->
+        Workers.inspect_series(key, &worker_inspect(&1, key, call))
+    end
+  end
+
+  defp worker_inspect(pid, key, {:evaluate, ts, value}), do: Worker.evaluate(pid, key, ts, value)
+  defp worker_inspect(pid, key, :detail), do: Worker.detail(pid, key)
+
+  defp answer_inspect(conn, {:ok, result}, :evaluate, series),
+    do: json(conn, 200, %{"series" => series, "evaluation" => result})
+
+  defp answer_inspect(conn, {:ok, result}, :detail, series),
+    do: json(conn, 200, %{"series" => Map.merge(series, result)})
+
+  defp answer_inspect(conn, {:error, :not_found}, _what, _series),
+    do: json(conn, 404, %{"error" => "not_found"})
+
+  defp answer_inspect(conn, {:error, :unavailable}, _what, _series),
+    do: json(conn, 503, %{"error" => "engine starting"})
+
+  defp answer_inspect(conn, {:error, _reason}, :evaluate, _series),
+    do: json(conn, 400, invalid("value"))
+
+  defp answer_inspect(conn, {:error, _reason}, _what, _series),
+    do: json(conn, 500, %{"error" => "inspect_failed"})
 
   @max_feedback_body 64 * 1024
 

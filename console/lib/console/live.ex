@@ -217,7 +217,11 @@ defmodule Console.SeriesLive.Index do
 end
 
 defmodule Console.SeriesLive.Show do
-  @moduledoc "`/series/:id`: chart over a chosen range with band and Anomaly markers, plus feedback."
+  @moduledoc """
+  `/series/:id`: chart over a chosen range with band and Anomaly markers,
+  feedback, the Series' details (stored first and last samples, the Engine's
+  view) and a form that asks the Engine how a test value would be judged.
+  """
   use Phoenix.LiveView
 
   import Console.Components
@@ -238,11 +242,15 @@ defmodule Console.SeriesLive.Show do
   defp lookup(socket, id) do
     case Data.impl().series([id]) do
       {:ok, [series | _]} ->
-        assign(socket,
+        socket
+        |> assign(
           series: series,
           error: nil,
-          feedback_target: EngineClient.series_target(series)
+          feedback_target: EngineClient.series_target(series),
+          test_input: %{"value" => "", "at" => ""},
+          test_result: nil
         )
+        |> load_info()
 
       {:ok, []} ->
         assign(socket, series: nil, error: nil)
@@ -267,6 +275,38 @@ defmodule Console.SeriesLive.Show do
   end
 
   def handle_params(_params, _uri, socket), do: {:noreply, socket}
+
+  # Stored first and last samples come from the database; what the Engine knows
+  # (status, pattern, level shift) from its Control_API, only once connected.
+  defp load_info(socket) do
+    edges =
+      case Data.impl().sample_edges(socket.assigns.series) do
+        {:ok, edges} -> edges
+        {:error, :database} -> :error
+      end
+
+    detail =
+      if connected?(socket),
+        do: EngineClient.impl().detail(socket.assigns.feedback_target),
+        else: nil
+
+    assign(socket, edges: edges, detail: detail)
+  end
+
+  @impl true
+  def handle_event("evaluate", params, socket) do
+    input = Map.take(params, ["value", "at"])
+
+    result =
+      with {:ok, value, ts} <- Console.TestValue.parse(input),
+           true <- socket.assigns.status.engine_ready || {:error, "the Engine is not ready"} do
+        EngineClient.impl().evaluate(socket.assigns.feedback_target, value, ts)
+      end
+
+    {:noreply, assign(socket, test_input: input, test_result: result)}
+  end
+
+  def handle_event("refresh-info", _params, socket), do: {:noreply, load_info(socket)}
 
   @impl true
   def render(%{series: nil} = assigns) do
@@ -308,6 +348,8 @@ defmodule Console.SeriesLive.Show do
         label={series_label(@series)}
       />
       <p :if={@series.kind == "counter"}>Counter values are shown as a per-second rate.</p>
+      <.series_info edges={@edges} detail={@detail} />
+      <.test_value status={@status} input={@test_input} result={@test_result} />
     </.page>
     """
   end

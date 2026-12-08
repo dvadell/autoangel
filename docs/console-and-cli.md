@@ -5,7 +5,29 @@
 The Console is a separate release (`console/`, built by `mix release autoangel_console`,
 image `docker/console.Dockerfile`). It reads the database with a read-only role
 (`docs/readonly-role.sql`) and talks to the Engine only through the Control_API, for
-feedback. It never writes to the database.
+feedback, Series details and value tests. It never writes to the database.
+
+### The Series page
+
+Below the chart, each Series page shows:
+
+- **About this Series**: the first and last stored values (from the database), and
+  what the Engine knows: status (and when learning ends), the pattern (none, daily or
+  weekly, with its match strength), the latest value it saw, the typical gap between
+  samples, the last level shift, an open anomaly, the watched side and any
+  sensitivity override. **Refresh** reads it again.
+- **Test a value**: type a value, and optionally a UTC time (empty means now). The
+  Engine scores it against what it has learned and answers normal or anomalous, with
+  the score, the threshold and the normal range. Nothing is stored and the Series is
+  not changed. One value alone never opens an anomaly, which by default must last 3
+  samples or 5 minutes. A counter is scored by its rate, so its test time must be
+  after its latest sample.
+
+Without a daily or weekly pattern, the normal range is about 6 robust spreads around
+the median of the last 256 values. For a wave between -1 and 1 that is about -6 to 6,
+so 2 is normal there and 10 is anomalous.
+
+Both parts need `AUTOANGEL_CONSOLE_ENGINE_URL` and `_ENGINE_TOKEN`.
 
 Every setting is an environment variable that starts with `AUTOANGEL_CONSOLE_`. The
 full list, with defaults, is the table at the top of `console/lib/console/config.ex`.
@@ -16,7 +38,7 @@ The ones you always set:
 | `AUTOANGEL_CONSOLE_DATABASE_URL` | the read-only database login |
 | `AUTOANGEL_CONSOLE_TOKEN`, or `_USER` with `_PASSWORD` | the web credential |
 | `AUTOANGEL_CONSOLE_SECRET_KEY_BASE` | signs the session cookie, at least 64 bytes |
-| `AUTOANGEL_CONSOLE_ENGINE_URL` and `_ENGINE_TOKEN` | the Control_API, for the feedback buttons |
+| `AUTOANGEL_CONSOLE_ENGINE_URL` and `_ENGINE_TOKEN` | the Control_API, for feedback, Series details and value tests |
 | `AUTOANGEL_CONSOLE_MCP_TOKEN` | the credential for `/mcp`; it must differ from the web credential |
 
 The Console refuses to start without a credential, a long secret and a database it

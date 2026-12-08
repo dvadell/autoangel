@@ -180,6 +180,151 @@ defmodule Console.Components do
     }
   end
 
+  attr(:edges, :any, required: true)
+  attr(:detail, :any, required: true)
+
+  @doc "What is known about a Series: stored first and last samples, and the Engine's view."
+  def series_info(assigns) do
+    ~H"""
+    <section id="series-info" aria-labelledby="series-info-title">
+      <h2 id="series-info-title">About this Series</h2>
+      <p :if={@edges == :error} class="error" role="alert">
+        The stored samples could not be read.
+      </p>
+      <dl :if={is_map(@edges)} id="series-edges">
+        <dt>First stored value</dt>
+        <dd id="first-value">{edge(@edges.first)}</dd>
+        <dt>Last stored value</dt>
+        <dd id="last-value">{edge(@edges.last)}</dd>
+      </dl>
+      <p :if={is_nil(@detail)}>Loading what the Engine knows…</p>
+      <p :if={match?({:error, _}, @detail)} id="detail-error">
+        Engine details are unavailable: {elem(@detail, 1)}.
+      </p>
+      <dl :if={match?({:ok, _}, @detail)} id="series-detail">
+        <dt>Status</dt>
+        <dd id="detail-status">{status_text(elem(@detail, 1))}</dd>
+        <dt>Pattern</dt>
+        <dd id="detail-pattern">{pattern_text(elem(@detail, 1)["seasonality"])}</dd>
+        <dt>First seen by the Engine</dt>
+        <dd>{format_ms(elem(@detail, 1)["first_ts"])}</dd>
+        <dt>Latest value seen</dt>
+        <dd id="detail-latest">
+          {number(elem(@detail, 1)["latest_value"])} at {format_ms(elem(@detail, 1)["latest_ts"])}
+        </dd>
+        <dt>Typical gap between samples</dt>
+        <dd>{duration_text(elem(@detail, 1)["typical_interval_ms"])}</dd>
+        <dt>Last level shift</dt>
+        <dd>{format_ms(elem(@detail, 1)["last_level_shift_ts"])}</dd>
+        <dt>Open anomaly since</dt>
+        <dd>{format_ms(elem(@detail, 1)["open_anomaly_since"])}</dd>
+        <dt>Watched side</dt>
+        <dd>{elem(@detail, 1)["direction"]}</dd>
+        <dt>Sensitivity override</dt>
+        <dd>{number(elem(@detail, 1)["sensitivity"])}</dd>
+      </dl>
+      <button type="button" phx-click="refresh-info">Refresh</button>
+    </section>
+    """
+  end
+
+  attr(:status, :map, required: true)
+  attr(:input, :map, required: true)
+  attr(:result, :any, default: nil)
+
+  @doc "A form that asks the Engine how one value would be judged."
+  def test_value(assigns) do
+    ~H"""
+    <section id="test-value" aria-labelledby="test-value-title">
+      <h2 id="test-value-title">Test a value</h2>
+      <p>The Engine scores the value against what it has learned. Nothing is stored.</p>
+      <form phx-submit="evaluate" id="test-value-form">
+        <label>
+          Value <input type="text" name="value" value={@input["value"]} inputmode="decimal" required />
+        </label>
+        <label>
+          Time (UTC, empty for now)
+          <input type="datetime-local" name="at" value={@input["at"]} />
+        </label>
+        <button type="submit" disabled={!@status.engine_ready} phx-disable-with="Asking…">
+          Evaluate
+        </button>
+      </form>
+      <span :if={!@status.engine_ready}>Testing is unavailable: the Engine is not ready.</span>
+      <p :if={match?({:error, _}, @result)} class="error" role="alert" id="test-error">
+        Not evaluated: {elem(@result, 1)}.
+      </p>
+      <.evaluation :if={match?({:ok, _}, @result)} e={elem(@result, 1)} />
+    </section>
+    """
+  end
+
+  attr(:e, :map, required: true)
+
+  defp evaluation(%{e: %{"scored" => false}} = assigns) do
+    ~H"""
+    <div id="test-result" role="status">
+      <p><strong>Not scored.</strong> {@e["note"]}.</p>
+    </div>
+    """
+  end
+
+  defp evaluation(assigns) do
+    ~H"""
+    <div id="test-result" role="status">
+      <p id="test-verdict">
+        <strong>{if @e["anomalous"], do: "Anomalous", else: "Normal"}</strong>
+        — score {number(@e["score"])} (anomalous from {number(@e["threshold"])}).
+      </p>
+      <p>
+        Normal range at {format_ms(@e["timestamp"])}: {number(@e["lower"])} to {number(@e["upper"])}, from the {baseline_text(
+          @e["baseline"]
+        )}.
+      </p>
+      <p :if={@e["learning"]}>The Series is still learning, so this would not alert yet.</p>
+      <p>
+        One value alone never opens an anomaly: by default it has to last 3 samples in a row
+        or 5 minutes.
+      </p>
+    </div>
+    """
+  end
+
+  defp edge(nil), do: "—"
+  defp edge(%{ts: ts, value: value}), do: "#{number(value)} at #{format_time(ts)}"
+
+  defp status_text(%{"warming" => true}), do: "loading its history"
+
+  defp status_text(%{"status" => "learning", "learning_ends_at" => ends}) when is_integer(ends),
+    do: "learning until #{format_ms(ends)}"
+
+  defp status_text(%{"status" => status}), do: status
+
+  defp pattern_text(nil), do: "none found (values are judged against the last 256)"
+
+  defp pattern_text(%{"period" => period} = s) do
+    case s["strength"] do
+      strength when is_number(strength) -> "#{period} (match #{number(strength)})"
+      _ -> period
+    end
+  end
+
+  defp baseline_text("seasonal_daily"), do: "same hour of the day"
+  defp baseline_text("seasonal_weekly"), do: "same hour of the week"
+  defp baseline_text(_), do: "last 256 values"
+
+  defp duration_text(nil), do: "—"
+  defp duration_text(ms) when ms < 1_000, do: "#{ms} ms"
+  defp duration_text(ms) when ms < 120_000, do: "#{div(ms, 1_000)} s"
+  defp duration_text(ms) when ms < 7_200_000, do: "#{div(ms, 60_000)} min"
+  defp duration_text(ms), do: "#{div(ms, 3_600_000)} h"
+
+  @doc "A Unix time in ms as UTC text."
+  def format_ms(nil), do: "—"
+
+  def format_ms(ms) when is_integer(ms),
+    do: ms |> DateTime.from_unix!(:millisecond) |> format_time()
+
   @doc "UTC time as `YYYY-MM-DD HH:MM:SS UTC`."
   def format_time(nil), do: "—"
 

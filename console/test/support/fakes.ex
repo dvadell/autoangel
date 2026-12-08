@@ -46,6 +46,9 @@ defmodule Console.Test.FakeData do
 
   @impl true
   def latest_heartbeat, do: answer(fn -> get(:heartbeat, nil) end)
+
+  @impl true
+  def sample_edges(_series), do: answer(fn -> get(:edges, %{first: nil, last: nil}) end)
 end
 
 defmodule Console.Test.FakeEngine do
@@ -65,4 +68,13 @@ defmodule Console.Test.FakeEngine do
     if pid = get(:test_pid, nil), do: send(pid, {:feedback, action, target})
     get(:feedback_result, :ok)
   end
+
+  @impl true
+  def evaluate(target, value, timestamp) do
+    if pid = get(:test_pid, nil), do: send(pid, {:evaluate, target, value, timestamp})
+    get(:evaluate_result, {:error, "not set"})
+  end
+
+  @impl true
+  def detail(_target), do: get(:detail_result, {:error, "the Engine does not hold this Series yet"})
 end

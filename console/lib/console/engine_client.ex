@@ -10,6 +10,11 @@ defmodule Console.EngineClient do
 
   @callback ready?() :: boolean()
   @callback feedback(action :: String.t(), target :: map()) :: :ok | {:error, String.t()}
+  @doc "Scores a test value for a Series without changing it (`timestamp` ms, nil for now)."
+  @callback evaluate(target :: map(), value :: number(), timestamp :: integer() | nil) ::
+              {:ok, map()} | {:error, String.t()}
+  @doc "The Engine's description of a Series it holds."
+  @callback detail(target :: map()) :: {:ok, map()} | {:error, String.t()}
 
   @ui_actions %{"mute" => "mute", "this is normal" => "this was normal"}
 
@@ -49,6 +54,34 @@ defmodule Console.EngineClient.HTTP do
       {:ok, 200, _body} -> :ok
       {:ok, status, body} -> {:error, reason(status, body)}
       {:error, :not_configured} -> {:error, "the Engine address is not configured"}
+      {:error, _reason} -> {:error, "the Engine could not be reached"}
+    end
+  end
+
+  @impl true
+  def evaluate(target, value, timestamp) do
+    body =
+      target
+      |> Map.put("value", value)
+      |> then(&if(is_integer(timestamp), do: Map.put(&1, "timestamp", timestamp), else: &1))
+      |> Jason.encode!()
+
+    post_json("/api/v1/evaluate", body, "evaluation")
+  end
+
+  @impl true
+  def detail(target), do: post_json("/api/v1/series/detail", Jason.encode!(target), "series")
+
+  defp post_json(path, body, field) do
+    with {:ok, 200, resp} <- request(:post, path, body),
+         {:ok, %{^field => %{} = answer}} <- Jason.decode(resp) do
+      {:ok, answer}
+    else
+      {:ok, 404, _body} -> {:error, "the Engine does not hold this Series yet"}
+      {:ok, status, body} when is_integer(status) -> {:error, reason(status, body)}
+      {:ok, _other} -> {:error, "the Engine sent an unexpected answer"}
+      {:error, :not_configured} -> {:error, "the Engine address is not configured"}
+      {:error, %Jason.DecodeError{}} -> {:error, "the Engine sent an unexpected answer"}
       {:error, _reason} -> {:error, "the Engine could not be reached"}
     end
   end

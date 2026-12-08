@@ -172,3 +172,43 @@ defmodule Console.Banner do
   def not_reporting?(nil, _now, _threshold), do: true
   def not_reporting?(latest, now, threshold), do: DateTime.diff(now, latest, :second) > threshold
 end
+
+defmodule Console.TestValue do
+  @moduledoc """
+  Parses the series page's "Test a value" form: a number, and an optional UTC
+  time (`YYYY-MM-DDTHH:MM`, as a `datetime-local` field sends it, or full ISO
+  8601). An empty time means "now" and is sent to the Engine as nil.
+  """
+
+  @spec parse(map()) :: {:ok, number(), integer() | nil} | {:error, String.t()}
+  def parse(params) do
+    with {:ok, value} <- value(Map.get(params, "value", "")),
+         {:ok, ts} <- time(Map.get(params, "at", "")) do
+      {:ok, value, ts}
+    end
+  end
+
+  defp value(text) do
+    case Float.parse(String.trim(text)) do
+      {value, ""} -> {:ok, value}
+      _ -> {:error, "enter a number, such as 2 or -0.5"}
+    end
+  end
+
+  defp time(text) do
+    case String.trim(text) do
+      "" -> {:ok, nil}
+      t -> iso(t)
+    end
+  end
+
+  defp iso(text) do
+    text = if String.length(text) == 16, do: text <> ":00Z", else: text
+    text = if Regex.match?(~r/(Z|[+-]\d\d:\d\d)$/, text), do: text, else: text <> "Z"
+
+    case DateTime.from_iso8601(text) do
+      {:ok, dt, _offset} -> {:ok, DateTime.to_unix(dt, :millisecond)}
+      _ -> {:error, "enter the time as YYYY-MM-DD HH:MM (UTC), or leave it empty for now"}
+    end
+  end
+end

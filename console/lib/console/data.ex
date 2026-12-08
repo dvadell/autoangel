@@ -24,6 +24,8 @@ defmodule Console.Data do
               opts :: [point_limit: pos_integer()]
             ) :: result(map())
   @callback latest_heartbeat() :: result(DateTime.t() | nil)
+  @doc "The oldest and newest stored raw samples of a Series (`%{ts, value}` or nil each)."
+  @callback sample_edges(series :: map()) :: result(%{first: map() | nil, last: map() | nil})
 
   @doc "The configured implementation."
   @spec impl() :: module()
@@ -131,6 +133,18 @@ defmodule Console.Data.Repo do
         markers: Chart.markers(anomalies, from, to, now)
       }
     end)
+  end
+
+  @impl true
+  def sample_edges(series) do
+    safely(fn -> %{first: edge(series.id, :first), last: edge(series.id, :last)} end)
+  end
+
+  defp edge(series_id, which) do
+    case Repo.one(Query.edge_sample(series_id, which)) do
+      nil -> nil
+      s -> %{ts: s.ts, value: s.value}
+    end
   end
 
   @impl true

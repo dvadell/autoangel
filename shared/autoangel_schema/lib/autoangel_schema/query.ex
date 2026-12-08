@@ -188,6 +188,17 @@ defmodule AutoangelSchema.Query do
     )
   end
 
+  @doc """
+  The oldest (`:first`) or newest (`:last`) stored raw sample of one Series:
+  at most one row, read through the `(series_id, ts)` index.
+  """
+  @spec edge_sample(Ecto.UUID.t(), :first | :last) :: Ecto.Query.t()
+  def edge_sample(series_id, :first),
+    do: from(s in Sample, where: s.series_id == ^series_id, order_by: [asc: s.ts], limit: 1)
+
+  def edge_sample(series_id, :last),
+    do: from(s in Sample, where: s.series_id == ^series_id, order_by: [desc: s.ts], limit: 1)
+
   @doc "Baseline bands of at most `series_limit` of the given Series inside the range."
   @spec baseline_bands([Ecto.UUID.t()], Bounds.t()) :: Ecto.Query.t()
   def baseline_bands(series_ids, %Bounds{} = b) when is_list(series_ids) do

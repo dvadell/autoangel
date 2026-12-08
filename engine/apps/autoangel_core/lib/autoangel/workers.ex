@@ -44,6 +44,24 @@ defmodule Autoangel.Workers do
     :exit, _ -> []
   end
 
+  @doc """
+  Runs a read-only Worker call (`:evaluate` or `:detail`) on the Worker that
+  holds `key`. `{:error, :not_found}` when the Engine does not hold the Series,
+  `{:error, :unavailable}` when the Workers are not running.
+  """
+  @spec inspect_series(term(), (pid() -> term())) :: term()
+  def inspect_series(key, fun) do
+    with {:ok, %{worker: index}} <- Autoangel.SeriesRegistry.lookup(key),
+         pid when is_pid(pid) <- worker(index) do
+      fun.(pid)
+    else
+      :error -> {:error, :not_found}
+      _ -> {:error, :unavailable}
+    end
+  catch
+    :exit, _ -> {:error, :unavailable}
+  end
+
   def worker(index, supervisor \\ __MODULE__),
     do:
       Supervisor.which_children(supervisor)
@@ -131,6 +149,15 @@ defmodule Autoangel.Workers.Worker do
 
   def series(pid, key), do: GenServer.call(pid, {:series, key})
 
+  @doc "Scores a test value for `key` without changing the Series (`ts` nil means now)."
+  @spec evaluate(GenServer.server(), term(), integer() | nil, number()) ::
+          {:ok, map()} | {:error, term()}
+  def evaluate(pid, key, ts, value), do: GenServer.call(pid, {:evaluate, key, ts, value})
+
+  @doc "A read-only description of the Series `key`."
+  @spec detail(GenServer.server(), term()) :: {:ok, map()} | {:error, term()}
+  def detail(pid, key), do: GenServer.call(pid, {:detail, key})
+
   @doc "The Series this Worker holds as `%{key, kind, status}`."
   @spec listing(GenServer.server()) :: [%{key: term(), kind: atom(), status: atom()}]
   def listing(pid), do: GenServer.call(pid, :listing)
@@ -209,6 +236,38 @@ defmodule Autoangel.Workers.Worker do
   end
 
   def handle_call({:series, key}, _from, state), do: {:reply, Map.get(state.series, key), state}
+
+  # Read-only: the state is replied unchanged (Control_API evaluate and detail).
+  def handle_call({:evaluate, key, ts, value}, _from, state) do
+    reply =
+      case Map.fetch(state.series, key) do
+        {:ok, entry} ->
+          ts = ts || state.now.()
+
+          Autoangel.SeriesInspect.evaluate(
+            entry,
+            ts,
+            value,
+            state.kernel_params,
+            decision_config(state)
+          )
+
+        :error ->
+          {:error, :not_found}
+      end
+
+    {:reply, reply, state}
+  end
+
+  def handle_call({:detail, key}, _from, state) do
+    reply =
+      case Map.fetch(state.series, key) do
+        {:ok, entry} -> {:ok, Autoangel.SeriesInspect.detail(entry, decision_config(state))}
+        :error -> {:error, :not_found}
+      end
+
+    {:reply, reply, state}
+  end
 
   def handle_call(:listing, _from, state) do
     listing =

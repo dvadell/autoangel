@@ -44,7 +44,7 @@ defmodule Autoangel.Workers.HistoryOps do
   Series. `:since` (`%{key => ts_ms}`) gives a Series' last level shift: the
   hours before it are moved by the size of the shift, so the pattern keeps its
   shape and takes the new level. Returns
-  `{:ok, %{key => :keep | :clear | {:install, period, cells}}}`; a read
+  `{:ok, %{key => :keep | :clear | {:install, period, cells, strength}}}`; a read
   failure is `{:error, reason}` and leaves every Baseline unchanged.
   """
   @spec analyse_seasonality(%{binary() => term()}, integer(), keyword()) ::
@@ -91,14 +91,27 @@ defmodule Autoangel.Workers.HistoryOps do
   and records the period so learning ends after the configured number of cycles.
   A state that cannot be decoded is left as it is.
   """
-  @spec apply_decision(map(), :keep | :clear | {:install, 24 | 168, list()}) :: map()
+  @spec apply_decision(
+          map(),
+          :keep | :clear | {:install, 24 | 168, list()} | {:install, 24 | 168, list(), float()}
+        ) :: map()
   def apply_decision(entry, :keep), do: entry
 
   def apply_decision(entry, :clear) do
     case Seasonality.clear(entry.kernel_state) do
-      {:ok, state} -> %{entry | kernel_state: state, meta: %{entry.meta | seasonal: nil}}
-      {:error, _} -> entry
+      {:ok, state} ->
+        meta = entry.meta |> Map.put(:seasonal, nil) |> Map.put(:seasonal_strength, nil)
+        %{entry | kernel_state: state, meta: meta}
+
+      {:error, _} ->
+        entry
     end
+  end
+
+  # The 4-tuple also carries the autocorrelation that made the period significant.
+  def apply_decision(entry, {:install, period, cells, strength}) do
+    entry = apply_decision(entry, {:install, period, cells})
+    %{entry | meta: Map.put(entry.meta, :seasonal_strength, strength)}
   end
 
   def apply_decision(entry, {:install, period, cells}) do
@@ -118,7 +131,14 @@ defmodule Autoangel.Workers.HistoryOps do
     if is_integer(shift_ts) and
          not Enum.any?(hourly, fn {hour, _} -> hour * @hour_ms >= shift_ts end),
        do: :keep,
-       else: Seasonality.analyse(level_adjust(hourly, shift_ts, threshold), threshold: threshold)
+       else: hourly |> level_adjust(shift_ts, threshold) |> install_or_clear(threshold)
+  end
+
+  defp install_or_clear(hourly, threshold) do
+    case Seasonality.classify(hourly, threshold: threshold) do
+      {:ok, period, strength} -> {:install, period, Seasonality.cells(hourly, period), strength}
+      :none -> :clear
+    end
   end
 
   @doc """
