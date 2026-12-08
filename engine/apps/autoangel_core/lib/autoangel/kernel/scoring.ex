@@ -209,6 +209,13 @@ defmodule Autoangel.Kernel.Scoring do
       pending_first_ts: 0
     }
 
+    # How much evidence a level shift needs, in robust sigmas and Samples. A
+    # seasonal cell is a thinner estimate than the rolling window (one value per
+    # day or week), so a shift on it must be larger and last longer.
+    @shift_sigma 1.5
+    @seasonal_shift_sigma 2.5
+    @seasonal_shift_factor 3
+
     defp track_changes(%{score: nil} = result, window, state, _observed, _ts, _params),
       do: {result, window, state.level, state.longterm}
 
@@ -216,6 +223,7 @@ defmodule Autoangel.Kernel.Scoring do
       # On a seasonal Baseline the CUSUM tracks the gap to the cell, because the
       # raw values follow the pattern and their mean says nothing about a shift.
       tracked = if seasonal?(result), do: observed - center(result), else: observed
+      params = shift_params(result, params)
 
       {level, candidate} =
         if mature?(window, params),
@@ -261,8 +269,17 @@ defmodule Autoangel.Kernel.Scoring do
       z = Map.get(result, :z, 0.0)
 
       if candidate.direction == :up,
-        do: offset >= 1.0 and z >= 1.0,
-        else: offset <= -1.0 and z <= -1.0
+        do: offset >= @seasonal_shift_sigma and z >= 1.0,
+        else: offset <= -@seasonal_shift_sigma and z <= -1.0
+    end
+
+    defp shift_params(result, params) do
+      if seasonal?(result),
+        do: %{
+          params
+          | level_shift_min_samples: params.level_shift_min_samples * @seasonal_shift_factor
+        },
+        else: params
     end
 
     # The seasonal candidate holds the mean gap; report it as a level as well.
@@ -277,7 +294,7 @@ defmodule Autoangel.Kernel.Scoring do
       center = (result.lower + result.upper) / 2
       offset = (median(recent) - center) / max(result.scale, params.scale_floor)
 
-      if candidate.direction == :up, do: offset >= 1.0, else: offset <= -1.0
+      if candidate.direction == :up, do: offset >= @shift_sigma, else: offset <= -@shift_sigma
     end
 
     # Returns `{level, nil}` or `{level, %{start_ts, level, count, direction}}`.

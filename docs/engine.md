@@ -75,6 +75,12 @@ file: `AUTOANGEL_INGEST_TOKEN`, `AUTOANGEL_INGEST_PASSWORD`,
 | `[storage]` | `backend` (`none` or `timescaledb`), `connection` | `none` |
 | `[state_store]` | `path` | see "State_Store" |
 
+A level shift counts when the new level lasts `min_samples` Samples and sits at
+least 1.5 robust sigmas from the old one. On a seasonal Baseline it must last
+three times as long (30 Samples by default) and sit at least 2.5 sigmas away,
+because each hourly cell is learned from far fewer values. Odd values are still
+flagged at once; only the "level shift" label waits for this evidence.
+
 Per-Series settings go in `[[series_overrides]]` with a metric `name`, and
 optionally `sensitivity` and `direction` (`high`, `low` or `both`).
 
