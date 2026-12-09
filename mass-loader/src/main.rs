@@ -196,6 +196,12 @@ fn main() {
         }
     }
     println!("done");
+    println!(
+        "The database summaries (hourly and per minute) only cover recent data and refresh on a\n\
+         timer, so old data shows no chart until you refresh them. With the compose stack:\n\
+         podman compose -f compose.stack.yml exec timescaledb sh -c \\\n\
+         \"for v in samples_1m samples_1h; do psql -U autoangel -d autoangel -c \\\"CALL refresh_continuous_aggregate('\\$v', NULL, NULL);\\\"; done\""
+    );
 }
 
 #[cfg(test)]
