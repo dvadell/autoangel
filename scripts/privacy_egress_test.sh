@@ -13,18 +13,25 @@ set -euo pipefail
 # (a DNS query is a connect to port 53) and any address outside loopback, even
 # though such a connection could not succeed here.
 #
-# Linux only: it needs `unshare` (user and network namespaces), `strace`, `ip`
+# Linux only: it needs `unshare` (user, network and UTS namespaces), `strace`, `ip`
 # and python3. It exits 77 (skipped) where one of them is missing.
 
 if [[ "${1:-}" != "--inner" ]]; then
   [[ "$(uname -s)" == "Linux" ]] || { echo "skipped: the test needs Linux namespaces" >&2; exit 77; }
-  for tool in unshare strace ip python3 curl; do
+  for tool in unshare strace ip python3 curl hostname; do
     command -v "$tool" >/dev/null || { echo "skipped: $tool is not installed" >&2; exit 77; }
   done
   [[ $# -eq 3 ]] || { echo "usage: $0 <engine-release> <console-release> <cli-binary>" >&2; exit 2; }
-  exec unshare --map-root-user --net bash "$0" --inner "$@"
+  exec unshare --map-root-user --net --uts bash "$0" --inner "$@"
 fi
 shift
+
+# The BEAM resolves the machine's own host name at start-up. On a cloud runner that
+# name (such as ip-10-0-1-2.us-west-2.compute.internal) is only in DNS, so the lookup
+# would show up as a DNS query. It says nothing about the data and is not egress the
+# components choose. The namespace gets its own host name, `localhost`, which
+# /etc/hosts answers without DNS; any other name lookup still fails the test.
+hostname localhost
 engine=$(cd "$1" && pwd)
 console=$(cd "$2" && pwd)
 cli=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
