@@ -125,6 +125,13 @@ defmodule AutoangelTsdb.SampleRoundTripPropertyTest do
 
         assert [[^name, read_labels]] = series_rows
 
+        # Stored as a JSON object, not as a JSON string holding an object (the Console
+        # cannot load that).
+        assert {:ok, %{rows: [["object"]]}} =
+                 Postgrex.query(conn, "SELECT jsonb_typeof(labels) FROM series WHERE id = $1", [
+                   series_id
+                 ])
+
         assert decode_labels(read_labels) == stringify_labels(labels),
                "series labels did not round trip.\nwritten: #{inspect(labels)}\nread: #{inspect(read_labels)}"
       end

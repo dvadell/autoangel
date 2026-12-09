@@ -239,7 +239,7 @@ defmodule AutoangelTsdb do
     |> Enum.map(&series_tuple/1)
     |> Enum.reduce_while(:ok, fn {id, name, labels, kind, status}, :ok ->
       sql =
-        "INSERT INTO series (id, name, labels, kind, status) VALUES ($1, $2, $3::jsonb, $4, $5) ON CONFLICT DO NOTHING"
+        "INSERT INTO series (id, name, labels, kind, status) VALUES ($1, $2, $3::text::jsonb, $4, $5) ON CONFLICT DO NOTHING"
 
       case Postgrex.query(conn, sql, [
              id,
@@ -261,7 +261,7 @@ defmodule AutoangelTsdb do
     |> Enum.map(&series_tuple/1)
     |> Enum.reduce_while(:ok, fn {id, name, labels, kind, status}, :ok ->
       sql =
-        "INSERT INTO series (id, name, labels, kind, status) VALUES ($1, $2, $3::jsonb, $4, $5) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, labels = EXCLUDED.labels, kind = EXCLUDED.kind, status = EXCLUDED.status"
+        "INSERT INTO series (id, name, labels, kind, status) VALUES ($1, $2, $3::text::jsonb, $4, $5) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, labels = EXCLUDED.labels, kind = EXCLUDED.kind, status = EXCLUDED.status"
 
       case Postgrex.query(conn, sql, [
              id,
@@ -299,7 +299,7 @@ defmodule AutoangelTsdb do
   @anomaly_update_sql @anomaly_insert <>
                         " ON CONFLICT (id) DO UPDATE SET end_time=EXCLUDED.end_time, status=EXCLUDED.status"
 
-  @candidate_sql "INSERT INTO anomaly_candidates (anomaly_id, series_id, rank, evidence, weak) VALUES ($1,$2,$3,$4::jsonb,$5) ON CONFLICT (anomaly_id, rank) DO NOTHING"
+  @candidate_sql "INSERT INTO anomaly_candidates (anomaly_id, series_id, rank, evidence, weak) VALUES ($1,$2,$3,$4::text::jsonb,$5) ON CONFLICT (anomaly_id, rank) DO NOTHING"
 
   defp write_anomaly_item(conn, %{anomaly: row, candidates: candidates}) when is_list(candidates) do
     Postgrex.transaction(conn, fn tx ->
