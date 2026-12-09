@@ -105,7 +105,8 @@ jobs:
     # The development build: Engine, Console and CLI on macOS, and a CLI push
     # against the Engine.
     needs: quality
-    runs-on: macos-14
+    # macos-14 is retired; macos-15 is the older of the two supported arm64 images.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: erlef/setup-beam@v1
