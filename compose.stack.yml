@@ -1,0 +1,60 @@
+# The whole stack: database, Engine and Console. Local use only.
+#   podman compose -f compose.stack.yml up --build
+# Host ports: Console 4020, Engine ingest 9400, Engine control 9401.
+services:
+  timescaledb:
+    image: timescale/timescaledb:2.17.2-pg16
+    environment:
+      POSTGRES_USER: autoangel
+      POSTGRES_PASSWORD: autoangel
+      POSTGRES_DB: autoangel
+    volumes:
+      - stack_db:/var/lib/postgresql/data
+      - ./docker/timescaledb/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro,z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autoangel -d autoangel"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  engine:
+    build:
+      context: .
+      dockerfile: docker/engine.Dockerfile
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+    environment:
+      # The image names a file that does not exist. Empty means: no file.
+      AUTOANGEL_CONFIG: ""
+      AUTOANGEL_INGEST_TOKEN: ingest-dev
+      AUTOANGEL_CONTROL_API_TOKEN: control-dev
+      AUTOANGEL_STORAGE_BACKEND: timescaledb
+      AUTOANGEL_STORAGE_CONNECTION: ecto://autoangel:autoangel@timescaledb:5432/autoangel
+      AUTOANGEL_LEARNING_DURATION: "600"
+    ports:
+      - "127.0.0.1:9400:9400"
+      - "127.0.0.1:9401:9401"
+    volumes:
+      - stack_state:/var/lib/autoangel/state:z
+
+  console:
+    build:
+      context: .
+      dockerfile: docker/console.Dockerfile
+    depends_on:
+      - engine
+    environment:
+      AUTOANGEL_CONSOLE_USER: admin
+      AUTOANGEL_CONSOLE_PASSWORD: dev-password
+      AUTOANGEL_CONSOLE_SECRET_KEY_BASE: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      AUTOANGEL_CONSOLE_DATABASE_URL: ecto://autoangel:autoangel@timescaledb:5432/autoangel
+      AUTOANGEL_CONSOLE_ENGINE_URL: http://engine:9401
+      AUTOANGEL_CONSOLE_ENGINE_TOKEN: control-dev
+      AUTOANGEL_CONSOLE_BIND: 0.0.0.0
+    ports:
+      - "127.0.0.1:4020:4000"
+
+volumes:
+  stack_db:
+  stack_state:

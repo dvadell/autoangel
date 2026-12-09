@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["cli", "engine/native/autoangel_kernels"]
+members = ["cli", "mass-loader", "engine/native/autoangel_kernels"]
 
 [profile.release]
 panic = "unwind"
