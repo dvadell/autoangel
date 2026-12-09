@@ -139,6 +139,25 @@ jobs:
           for arch in amd64 arm64; do
             test -d "artifacts/${REV}-${arch}" || { echo "missing ${REV}-${arch}"; exit 1; }
           done
+      - name: Log in to ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Push the images to ghcr.io
+        run: |
+          OWNER="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for arch in amd64 arm64; do
+            gunzip -c artifacts/${REV}-${arch}/images-${REV}-${arch}.tar.gz | docker load
+          done
+          for name in engine console; do
+            for arch in amd64 arm64; do
+              docker tag autoangel-${name}:${REV}-${arch} ${OWNER}/${name}:${REV}-${arch}
+              docker push ${OWNER}/${name}:${REV}-${arch}
+            done
+            # One tag that picks the right architecture by itself.
+            for tag in ${REV} latest; do
+              docker buildx imagetools create -t ${OWNER}/${name}:${tag} \
+                ${OWNER}/${name}:${REV}-amd64 ${OWNER}/${name}:${REV}-arm64
+            done
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ github.sha }}
