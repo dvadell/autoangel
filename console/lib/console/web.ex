@@ -87,6 +87,13 @@ defmodule Console.Endpoint do
     only: ~w(phoenix_live_view.min.js)
   )
 
+  # uPlot charting library, vendored (the Console makes no outside requests).
+  plug(Plug.Static,
+    at: "/assets/uplot",
+    from: {:autoangel_console, "priv/static/uplot"},
+    only: ~w(uPlot.iife.min.js uPlot.min.css)
+  )
+
   plug(Plug.RequestId)
   plug(Plug.Head)
   plug(Plug.Session, @session_options)

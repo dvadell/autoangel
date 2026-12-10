@@ -25,12 +25,61 @@ defmodule Console.Layouts do
           button[disabled] { opacity: 0.5; cursor: not-allowed; }
           svg { max-width: 100%; height: auto; border: 1px solid #ddd; background: #fafafa; }
         </style>
+        <link rel="stylesheet" href="/assets/uplot/uPlot.min.css" />
+        <script defer src="/assets/uplot/uPlot.iife.min.js"></script>
         <script defer src="/assets/phoenix/phoenix.min.js"></script>
         <script defer src="/assets/live/phoenix_live_view.min.js"></script>
         <script>
+          // Interactive chart: uPlot draws the line, the normal band and the Anomaly
+          // spans. Hover shows the exact time and value. Drag to zoom, double-click to reset.
+          window.AutoangelChart = {
+            mounted() { this.draw(); },
+            updated() { this.draw(); },
+            destroyed() { if (this.plot) this.plot.destroy(); },
+            draw() {
+              if (typeof uPlot === "undefined") return; // keep the static SVG
+              const d = JSON.parse(this.el.dataset.chart);
+              if (this.plot) this.plot.destroy();
+              this.el.innerHTML = "";
+              const fmt = (v) => v == null ? "-" : (Math.abs(v) >= 1000 ? v.toFixed(1) : +v.toPrecision(5)).toString();
+              const ts = d.ts.map((t) => t / 1000);
+              const opts = {
+                width: Math.max(this.el.clientWidth, 300), height: 320, cursor: {drag: {x: true, y: false}},
+                scales: {x: {time: true}},
+                legend: {live: true},
+                axes: [{}, {values: (u, vs) => vs.map(fmt), size: 70}],
+                series: [
+                  {label: "Time (UTC)", value: (u, v) => v == null ? "-" :
+                     new Date(v * 1000).toISOString().replace("T", " ").slice(0, 19)},
+                  {label: "Value", stroke: "#0b4f9c", width: 1.5, value: (u, v) => fmt(v),
+                   points: {show: d.ts.length < 400}},
+                  {label: "Normal low", stroke: "#7fa8d4", dash: [4, 4], width: 1, value: (u, v) => fmt(v)},
+                  {label: "Normal high", stroke: "#7fa8d4", dash: [4, 4], width: 1, value: (u, v) => fmt(v)},
+                ],
+                bands: [{series: [3, 2], fill: "rgba(11,79,156,0.12)"}],
+                hooks: {drawClear: [(u) => {
+                  const ctx = u.ctx; ctx.save(); ctx.fillStyle = "rgba(220,60,50,0.18)";
+                  for (const [a, b] of d.spans) {
+                    const x1 = Math.max(u.valToPos(a / 1000, "x", true), u.bbox.left);
+                    const x2 = Math.min(u.valToPos(b / 1000, "x", true), u.bbox.left + u.bbox.width);
+                    if (x2 > x1) ctx.fillRect(x1, u.bbox.top, Math.max(x2 - x1, 2), u.bbox.height);
+                  }
+                  ctx.restore();
+                }]},
+              };
+              this.plot = new uPlot(opts, [ts, d.value, d.lower, d.upper], this.el);
+              if (!this.resizer) {
+                this.resizer = new ResizeObserver(() => this.plot && this.plot.setSize({width: Math.max(this.el.clientWidth, 300), height: 320}));
+                this.resizer.observe(this.el);
+              }
+            },
+          };
+        </script>
+        <script>
           window.addEventListener("DOMContentLoaded", () => {
             const token = document.querySelector("meta[name='csrf-token']").getAttribute("content");
-            const socket = new LiveView.LiveSocket("/live", Phoenix.Socket, {params: {_csrf_token: token}});
+            const hooks = {Chart: window.AutoangelChart};
+            const socket = new LiveView.LiveSocket("/live", Phoenix.Socket, {params: {_csrf_token: token}, hooks});
             socket.connect();
           });
         </script>
@@ -114,15 +163,23 @@ defmodule Console.Components do
   @height 240
 
   def chart(assigns) do
-    assigns = assign(assigns, :geometry, geometry(assigns.chart, assigns.from, assigns.to))
+    assigns =
+      assigns
+      |> assign(:geometry, geometry(assigns.chart, assigns.from, assigns.to))
+      |> assign(:data, chart_json(assigns.chart, assigns.to))
 
     ~H"""
+    <div
+      id="chart"
+      phx-hook="Chart"
+      phx-update="ignore"
+      data-tier={@chart.tier}
+      data-chart={@data}
+    >
     <svg
       viewBox={"0 0 #{@geometry.width} #{@geometry.height}"}
       role="img"
       aria-label={"#{@label}: #{length(@chart.points)} points, #{@chart.tier} tier, #{length(@chart.markers)} anomalies"}
-      id="chart"
-      data-tier={@chart.tier}
     >
       <rect
         :for={m <- @geometry.markers}
@@ -136,8 +193,44 @@ defmodule Console.Components do
       <polygon :if={@geometry.band != ""} points={@geometry.band} fill="#cfe3f7" class="band" />
       <polyline points={@geometry.line} fill="none" stroke="#0b4f9c" stroke-width="1.5" />
     </svg>
+    </div>
+    <p>Hover the chart for exact times and values. Drag to zoom, double-click to reset.</p>
     <p>Range {format_time(@from)} to {format_time(@to)}, {@chart.tier} data.</p>
     """
+  end
+
+  # Column data for uPlot: timestamps (ms), values, band edges (nil where there is no
+  # band at that time) and Anomaly spans.
+  defp chart_json(chart, to) do
+    ms = &DateTime.to_unix(&1, :millisecond)
+    pts = Enum.filter(chart.points, &is_number(&1.value))
+    bands = chart.bands |> Enum.sort_by(&ms.(&1.ts)) |> Enum.map(&{ms.(&1.ts), &1})
+    edges = band_edges(pts, bands, nil, [])
+
+    Jason.encode!(%{
+      ts: Enum.map(pts, &ms.(&1.ts)),
+      value: Enum.map(pts, & &1.value),
+      lower: Enum.map(edges, &elem(&1, 0)),
+      upper: Enum.map(edges, &elem(&1, 1)),
+      spans: Enum.map(chart.markers, &[ms.(&1.start_time), ms.(&1.end_time || to)])
+    })
+  end
+
+  # For each point, the band in force at its time: the latest band at or before it.
+  defp band_edges([], _bands, _current, acc), do: Enum.reverse(acc)
+
+  defp band_edges([p | rest], bands, current, acc) do
+    t = DateTime.to_unix(p.ts, :millisecond)
+    {past, later} = Enum.split_while(bands, fn {bt, _} -> bt <= t end)
+    current = if past == [], do: current, else: past |> List.last() |> elem(1)
+
+    edge =
+      case current do
+        %{lower_bound: l, upper_bound: u} when is_number(l) and is_number(u) -> {l, u}
+        _ -> {nil, nil}
+      end
+
+    band_edges(rest, later, current, [edge | acc])
   end
 
   defp geometry(chart, from, to) do
