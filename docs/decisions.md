@@ -29,20 +29,20 @@ Throughput gate: 2000 Samples/s (20,000 Series at one sample per 10 seconds).
 - batch 256: 23999.21 Samples/s, 10667.017 us/call average, 9463.0 us max, 9013.0 us p99 (213340340 us total)
 Memory: 4295.0 encoded-state bytes/Series (85900000 bytes for 20000 full-window states); BEAM term reference overhead 64.0 bytes/Series. No independent memory promotion target is defined by the requirements.
 Exposition parsing CPU share: 4.96% (116 ms parsing, 2225 ms scoring, 20000 Samples).
-Decision: selected elixir; promoted kernels: none; final maximum batch size 2; Elixir call duration target 1000 us at maximum batch size. Duration target met by maximum observed call: true. Throughput target met: true. Elixir scoring met the 2,000 Samples/s throughput gate and remains selected; no kernel is promoted to Rust. Calls above 1 ms require dirty scheduling or chunking under Requirement 47.3.
-Dependency status: The engine/native crate exists, but Rustler is unavailable in the current Mix environment; only the Elixir reference kernel was measured.
+Measured result: the Elixir kernel met the 2,000 Samples/s gate. This is a measurement, not a ban on Rust (see "Rust policy" below). Calls above 1 ms require dirty scheduling or chunking under Requirement 4.
 
-Task 4.3 (Rust score-bounds property) is intentionally skipped because this gate promoted no kernels. The native crate keeps an explicit empty promotion registry and a guard test; if a future M0 gate promotes a kernel, the Rust mirror property must be added for that kernel before the registry is populated.
+## Rust policy
 
-Task 4.5 (Rust state encode/decode round-trip property) is intentionally guarded rather than implemented because this gate promoted no kernels and the Rust crate has no state codec. The Elixir reference state contract remains covered by `Autoangel.Kernel.State`; a future Rust promotion must add shared-contract round-trip coverage before the promotion registry is populated.
+Rust is welcome in the Engine wherever its speed or its crates help. Nothing in this project avoids it. The earlier benchmark only showed that the Elixir kernel was fast enough at that time; it does not rule out Rust kernels or Rust crates (for example `augurs`).
 
-Compile-time selection: `Autoangel.Kernel.Selected` is fixed to `:elixir` while the M0 promotion set is empty. It delegates to `Autoangel.Kernel.Scoring.Elixir` and does not load or call a Rust kernel. A future promotion must change this selector together with the Rust implementation, shared state-encoding coverage, and NIF boundary tests.
+- `Autoangel.Kernel.Selected` picks the kernel implementation at compile time. It is `:elixir` today because no Rust kernel has been added yet.
+- A Rust kernel is added together with the shared state-encoding coverage, a Rust mirror of the score-bounds property, and NIF boundary tests.
 
 ## Provisional defaults
 
 Defaults marked provisional in the design remain subject to the M0 benchmark. Changes and their measured rationale will be recorded here.
 
-The measured NIF gate fixes the maximum Elixir batch size at 2 Samples and retains a 1 ms call-duration target. The M0 decision is recorded in the design defaults; no Rust kernel is promoted.
+The measured NIF gate fixes the maximum Elixir batch size at 2 Samples and retains a 1 ms call-duration target. The M0 decision is recorded in the design defaults.
 
 ## MCP transport (open question 8, task 31.1)
 

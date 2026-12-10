@@ -1,0 +1,11 @@
+[package]
+name = "augurs-trial"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Trial: compare augurs (seasons, MSTL, changepoint) with the Engine's own scoring on the demo data."
+
+[dependencies]
+augurs = { version = "0.10", features = ["seasons", "mstl", "ets", "changepoint"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
