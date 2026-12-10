@@ -16,6 +16,7 @@ COPY shared ./shared
 COPY console/mix.exs console/mix.lock ./console/
 COPY console/config ./console/config
 COPY console/lib ./console/lib
+COPY console/priv ./console/priv
 WORKDIR /src/console
 RUN mix deps.get --only prod && mix release autoangel_console --overwrite && mix escript.build
 
