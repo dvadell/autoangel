@@ -44,7 +44,8 @@ defmodule Console.Layouts do
               const fmt = (v) => v == null ? "-" : (Math.abs(v) >= 1000 ? v.toFixed(1) : +v.toPrecision(5)).toString();
               const ts = d.ts.map((t) => t / 1000);
               const opts = {
-                width: Math.max(this.el.clientWidth, 300), height: 320, cursor: {drag: {x: true, y: false}},
+                width: Math.max(this.el.clientWidth, 300), height: 320,
+                cursor: {drag: {x: true, y: false}, points: {size: 10, width: 2}},
                 scales: {x: {time: true}},
                 legend: {live: true},
                 axes: [{}, {values: (u, vs) => vs.map(fmt), size: 70}],
@@ -52,12 +53,46 @@ defmodule Console.Layouts do
                   {label: "Time (UTC)", value: (u, v) => v == null ? "-" :
                      new Date(v * 1000).toISOString().replace("T", " ").slice(0, 19)},
                   {label: "Value", stroke: "#0b4f9c", width: 1.5, value: (u, v) => fmt(v),
-                   points: {show: d.ts.length < 400}},
+                   points: {show: d.ts.length < 400, size: 5}},
                   {label: "Normal low", stroke: "#7fa8d4", dash: [4, 4], width: 1, value: (u, v) => fmt(v)},
                   {label: "Normal high", stroke: "#7fa8d4", dash: [4, 4], width: 1, value: (u, v) => fmt(v)},
                 ],
                 bands: [{series: [3, 2], fill: "rgba(11,79,156,0.12)"}],
-                hooks: {drawClear: [(u) => {
+                hooks: {
+                ready: [(u) => u.over.appendChild(tip)],
+                setCursor: [(u) => {
+                  const idx = u.cursor.idx, left = u.cursor.left;
+                  if (idx == null || left == null || left < 0) { tip.style.display = "none"; return; }
+                  const t = u.data[0][idx] * 1000;
+                  const anomaly = d.spans.some(([a, b]) => t >= a && t <= b);
+                  const lo = u.data[2][idx], hi = u.data[3][idx];
+                  tip.innerHTML = "<b>" + new Date(t).toISOString().replace("T", " ").slice(0, 19) + " UTC</b><br>" +
+                    "Value: <b>" + fmt(u.data[1][idx]) + "</b><br>" +
+                    (lo == null ? "Normal range: none yet" : "Normal range: " + fmt(lo) + " to " + fmt(hi)) +
+                    (anomaly ? "<br><span style='color:#a1281f'><b>Inside an anomaly</b></span>" : "");
+                  tip.style.display = "block";
+                  const flip = left > u.over.clientWidth / 2;
+                  tip.style.left = (flip ? left - tip.offsetWidth - 14 : left + 14) + "px";
+                  tip.style.top = Math.max(u.cursor.top - tip.offsetHeight - 8, 0) + "px";
+                }],
+                draw: [(u) => {
+                  const ctx = u.ctx, r = uPlot.pxRatio;
+                  ctx.save(); ctx.font = (12 * r) + "px system-ui, sans-serif";
+                  ctx.fillStyle = "#a1281f";
+                  for (const [a, b] of d.spans) {
+                    const x1 = Math.max(u.valToPos(a / 1000, "x", true), u.bbox.left);
+                    const x2 = Math.min(u.valToPos(b / 1000, "x", true), u.bbox.left + u.bbox.width);
+                    if (x2 > x1) ctx.fillText("Anomaly", x1 + 3 * r, u.bbox.top + 14 * r);
+                  }
+                  const i = d.upper.findIndex((v) => v != null);
+                  if (i >= 0) {
+                    ctx.fillStyle = "#0b4f9c";
+                    ctx.fillText("Normal range", u.valToPos(u.data[0][i], "x", true) + 3 * r,
+                      u.valToPos(d.upper[i], "y", true) - 4 * r);
+                  }
+                  ctx.restore();
+                }],
+                drawClear: [(u) => {
                   const ctx = u.ctx; ctx.save(); ctx.fillStyle = "rgba(220,60,50,0.18)";
                   for (const [a, b] of d.spans) {
                     const x1 = Math.max(u.valToPos(a / 1000, "x", true), u.bbox.left);
@@ -67,6 +102,10 @@ defmodule Console.Layouts do
                   ctx.restore();
                 }]},
               };
+              const tip = document.createElement("div");
+              tip.style.cssText = "position:absolute;display:none;pointer-events:none;z-index:10;" +
+                "background:#fff;border:1px solid #888;padding:4px 8px;font:12px system-ui,sans-serif;" +
+                "box-shadow:0 1px 4px rgba(0,0,0,.3);white-space:nowrap";
               this.plot = new uPlot(opts, [ts, d.value, d.lower, d.upper], this.el);
               if (!this.resizer) {
                 this.resizer = new ResizeObserver(() => this.plot && this.plot.setSize({width: Math.max(this.el.clientWidth, 300), height: 320}));
@@ -194,6 +233,16 @@ defmodule Console.Components do
       <polyline points={@geometry.line} fill="none" stroke="#0b4f9c" stroke-width="1.5" />
     </svg>
     </div>
+    <p class="key">
+      <span style="display:inline-block;width:1.6em;height:0.8em;background:rgba(11,79,156,0.2);border:1px dashed #7fa8d4;vertical-align:middle"></span>
+      Normal range
+      &nbsp;
+      <span style="display:inline-block;width:1.6em;height:0.8em;background:rgba(220,60,50,0.3);vertical-align:middle"></span>
+      Anomaly
+      &nbsp;
+      <span style="display:inline-block;width:1.6em;border-top:2px solid #0b4f9c;vertical-align:middle"></span>
+      Value
+    </p>
     <p>Hover the chart for exact times and values. Drag to zoom, double-click to reset.</p>
     <p>Range {format_time(@from)} to {format_time(@to)}, {@chart.tier} data.</p>
     """
