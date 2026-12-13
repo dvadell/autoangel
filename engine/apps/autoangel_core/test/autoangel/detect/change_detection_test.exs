@@ -80,6 +80,19 @@ defmodule Autoangel.Detect.ChangeDetectionTest do
     assert Enum.count(events, &(&1 == {:anomaly_started, :level_shift})) == 1
   end
 
+  test "a slow wave with no learned period is not a string of level shifts" do
+    # A 12-hour wave sampled every 5 minutes, for 4 days, with small noise. No
+    # seasonal Baseline is installed, so the plain rule judges it.
+    noise = Pipeline.noise(7, 4 * 288, 0.6)
+
+    points =
+      for {n, i} <- Enum.with_index(noise),
+          do: {i * 300_000, 30.0 + 18.0 * :math.cos(2 * :math.pi() * i / 144) + n}
+
+    run = Pipeline.run(points)
+    assert Pipeline.anomalies(run, :anomaly_started, :level_shift) == []
+  end
+
   test "a short burst of outliers is not a level shift" do
     burst = for i <- 0..3, do: {300 * @step + i * @step, 600.0}
     base = series(steady(300, 100.0, 5))

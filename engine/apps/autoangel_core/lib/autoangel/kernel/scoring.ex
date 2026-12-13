@@ -294,7 +294,35 @@ defmodule Autoangel.Kernel.Scoring do
       center = (result.lower + result.upper) / 2
       offset = (median(recent) - center) / max(result.scale, params.scale_floor)
 
-      if candidate.direction == :up, do: offset >= @shift_sigma, else: offset <= -@shift_sigma
+      far? = if candidate.direction == :up, do: offset >= @shift_sigma, else: offset <= -@shift_sigma
+      far? and steady?(Enum.take(window, -candidate.count), params)
+    end
+
+    # A level shift moves the values to a new level and they stay there: around it
+    # they spread no more than their sample-to-sample noise. Half of a slow wave
+    # (a period the Engine has not learned) also sits on one side of the median for
+    # hours, but its values keep rising and falling, so they spread far more than
+    # the noise between neighbours. Such a segment is not a level shift.
+    @steady_factor 3.0
+
+    defp steady?(segment, params) do
+      med = median(segment)
+      spread = median(Enum.map(segment, &safe_abs_diff(&1, med)))
+      spread <= @steady_factor * max(slope_noise(segment), params.scale_floor)
+    end
+
+    # Like `step_noise/1`, but around the segment's own slope: on a steady climb
+    # every step is about the same, so the steps alone say nothing about noise.
+    defp slope_noise(segment) when length(segment) < 3, do: 0.0
+
+    defp slope_noise(segment) do
+      diffs =
+        segment
+        |> Enum.chunk_every(2, 1, :discard)
+        |> Enum.map(fn [a, b] -> safe_difference(b, a) end)
+
+      typical = median(diffs)
+      median(Enum.map(diffs, &safe_abs_diff(&1, typical))) / :math.sqrt(2.0)
     end
 
     # Returns `{level, nil}` or `{level, %{start_ts, level, count, direction}}`.

@@ -90,6 +90,12 @@ three times as long (30 Samples by default) and sit at least 2.5 sigmas away,
 because each hourly cell is learned from far fewer values. Odd values are still
 flagged at once; only the "level shift" label waits for this evidence.
 
+On the plain rule, the values after the change must also be steady: around their
+median they may spread at most 3 times their sample-to-sample noise (measured
+around the segment's own slope). Half of a slow wave whose period the Engine has
+not learned stays on one side of the median for hours, but keeps rising and
+falling, so it is not called a level shift.
+
 Per-Series settings go in `[[series_overrides]]` with a metric `name`, and
 optionally `sensitivity` and `direction` (`high`, `low` or `both`).
 
