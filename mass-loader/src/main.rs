@@ -31,8 +31,12 @@ struct Args {
     #[arg(long, allow_hyphen_values = true)]
     max: f64,
     /// Pattern: none, daily or weekly.
-    #[arg(long, value_enum)]
-    seasonality: Seasonality,
+    #[arg(long, value_enum, required_unless_present = "every_hours")]
+    seasonality: Option<Seasonality>,
+    /// A wave that repeats every N hours (3 to 168), for example 12. Use it instead of
+    /// --seasonality.
+    #[arg(long, conflicts_with = "seasonality")]
+    every_hours: Option<u32>,
     /// How many days of history to send.
     #[arg(long, default_value_t = 30)]
     days: u32,
@@ -101,10 +105,30 @@ fn shape(seasonality: Seasonality, ts_ms: i64) -> f64 {
     }
 }
 
+/// A wave that repeats every `hours` hours, peaking at the start of each cycle.
+fn cycle(hours: u32, ts_ms: i64) -> f64 {
+    let period_ms = hours as i64 * HOUR_MS;
+    (ts_ms.rem_euclid(period_ms) as f64 / period_ms as f64 * std::f64::consts::TAU).cos()
+}
+
+/// The pattern's name, for the log.
+fn pattern_name(args: &Args) -> String {
+    match (args.every_hours, args.seasonality) {
+        (Some(hours), _) => format!("every {hours} hours"),
+        (None, Some(s)) => format!("{s:?}"),
+        (None, None) => "None".into(),
+    }
+}
+
 fn value(args: &Args, ts_ms: i64, noise: &mut Noise) -> f64 {
     let middle = (args.max + args.min) / 2.0;
     let half = (args.max - args.min) / 2.0;
-    let wave = shape(args.seasonality, ts_ms) * half * 0.9;
+    let pattern = match (args.every_hours, args.seasonality) {
+        (Some(hours), _) => cycle(hours, ts_ms),
+        (None, Some(s)) => shape(s, ts_ms),
+        (None, None) => 0.0,
+    };
+    let wave = pattern * half * 0.9;
     let jitter = noise.next() * args.noise * (args.max - args.min);
     (middle + wave + jitter).clamp(args.min, args.max)
 }
@@ -116,6 +140,16 @@ fn valid(args: &Args) -> Result<(), String> {
         });
     if !name_ok {
         return Err("--name must look like a metric name: letters, digits, _ and :".into());
+    }
+    if let Some(hours) = args.every_hours {
+        if !(3..=168).contains(&hours) {
+            return Err("--every-hours must be from 3 to 168".into());
+        }
+        if args.step * 4 > hours as u64 * 3600 {
+            return Err(
+                "--step is too long for --every-hours: use at least 4 samples per cycle".into(),
+            );
+        }
     }
     if !args
         .job
@@ -171,8 +205,10 @@ fn main() {
     let mut in_batch = 0;
 
     println!(
-        "sending {total} samples of {} ({:?}) to {}",
-        args.name, args.seasonality, args.endpoint
+        "sending {total} samples of {} ({}) to {}",
+        args.name,
+        pattern_name(&args),
+        args.endpoint
     );
     for n in 0..total {
         let ts = first + n as i64 * step_ms;
@@ -249,6 +285,47 @@ mod tests {
         // 1970-01-03 is a Saturday, 1970-01-05 a Monday.
         assert!(shape(Seasonality::Weekly, 2 * DAY_MS + 14 * HOUR_MS) <= 0.0);
         assert!(shape(Seasonality::Weekly, 4 * DAY_MS + 14 * HOUR_MS) > 0.99);
+    }
+
+    #[test]
+    fn every_n_hours_repeats_every_n_hours() {
+        assert!(cycle(12, 0) > 0.99);
+        assert!(cycle(12, 6 * HOUR_MS) < -0.99);
+        assert!((cycle(7, 3 * HOUR_MS) - cycle(7, 10 * HOUR_MS)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn every_hours_replaces_seasonality() {
+        let a = Args::parse_from([
+            "x",
+            "--name",
+            "m",
+            "--min",
+            "1",
+            "--max",
+            "9",
+            "--every-hours",
+            "12",
+        ]);
+        assert_eq!(a.every_hours, Some(12));
+        assert!(valid(&a).is_ok());
+        let mut a = a;
+        a.every_hours = Some(2);
+        assert!(valid(&a).is_err());
+        let both = Args::try_parse_from([
+            "x",
+            "--name",
+            "m",
+            "--min",
+            "1",
+            "--max",
+            "9",
+            "--every-hours",
+            "12",
+            "--seasonality",
+            "daily",
+        ]);
+        assert!(both.is_err());
     }
 
     #[test]
