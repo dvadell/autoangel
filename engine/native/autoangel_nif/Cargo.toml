@@ -1,0 +1,13 @@
+[package]
+name = "autoangel_nif"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "autoangel_nif"
+crate-type = ["cdylib"]
+
+[dependencies]
+rustler = "0.36"
+autoangel-kernels = { path = "../autoangel_kernels" }

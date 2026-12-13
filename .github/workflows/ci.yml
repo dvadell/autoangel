@@ -49,10 +49,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.94.1
       - name: Build the CLI
         run: cargo build --release --locked -p autoangel-cli
-      # The Engine release holds no NIF while no kernel is promoted
-      # (docs/decisions.md). If one is promoted, build it here, so the NIF in the
-      # release is the one for this architecture:
-      #   cargo build --release --locked -p autoangel-kernels
       - name: Build the Engine release
         working-directory: engine
         env:

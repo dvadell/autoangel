@@ -14,6 +14,7 @@ test-panic = []
 
 [dependencies]
 rustler = { version = "0.36", optional = true }
+augurs = { version = "0.10", default-features = false, features = ["seasons"] }
 
 [dev-dependencies]
 proptest = "1"

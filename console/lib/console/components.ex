@@ -396,6 +396,8 @@ defmodule Console.Components do
   defp pattern_text(nil), do: "none found (values are judged against the last 256)"
 
   defp pattern_text(%{"period" => period} = s) do
+    period = if period == "other", do: "every #{s["period_hours"]} hours", else: period
+
     case s["strength"] do
       strength when is_number(strength) -> "#{period} (match #{number(strength)})"
       _ -> period
@@ -404,6 +406,7 @@ defmodule Console.Components do
 
   defp baseline_text("seasonal_daily"), do: "same hour of the day"
   defp baseline_text("seasonal_weekly"), do: "same hour of the week"
+  defp baseline_text("seasonal_period"), do: "same point of the repeating cycle"
   defp baseline_text(_), do: "last 256 values"
 
   defp duration_text(nil), do: "—"

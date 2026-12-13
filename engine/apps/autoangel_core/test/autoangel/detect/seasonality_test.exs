@@ -26,6 +26,27 @@ defmodule Autoangel.Detect.SeasonalityTest do
       assert acf > 0.9
     end
 
+    test "a 12-hour pattern is found by the periodogram and scored as its own Baseline" do
+      series = hours(24 * 7, &(10.0 + 5.0 * :math.sin(2 * :math.pi() * &1 / 12)))
+      assert 12 in Seasonality.candidates(series)
+      assert {:ok, 12, acf} = Seasonality.classify(series)
+      assert acf > 0.9
+
+      {:install, 12, cells} = Seasonality.analyse(series)
+      state = State.encode(State.new(kind: :gauge))
+      {:ok, state} = Seasonality.install(state, 12, cells)
+      ts = (@base_hour + 12 * 20 + 3) * @hour
+      {:ok, _, [result]} = Scoring.Elixir.score(state, [{ts, 15.0, :gauge}], %Params{})
+      assert result.baseline_type == :seasonal_period
+    end
+
+    test "a 7-hour pattern is found, and a daily one is not mistaken for a shorter one" do
+      seven = hours(24 * 7, &(10.0 + 5.0 * :math.sin(2 * :math.pi() * &1 / 7)))
+      assert {:ok, 7, _} = Seasonality.classify(seven)
+      two_days = hours(24 * 10, &(10.0 + 5.0 * :math.sin(2 * :math.pi() * &1 / 24)))
+      assert {:ok, 24, _} = Seasonality.classify(two_days)
+    end
+
     test "a weekly pattern is weekly" do
       weekday = fn h -> rem(div(h, 24), 7) end
 

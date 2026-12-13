@@ -3,11 +3,19 @@ defmodule Autoangel.Detect.Seasonality do
   Seasonality detection and per-phase Baselines (Requirements 12.1 to 12.7).
 
   Input is a Series' 1-hour means `{hour_index, mean}` (`hour_index` is the Unix
-  time in hours). A daily period (24 hours) or a weekly period (168 hours) is
-  significant when the autocorrelation of the hourly means at that lag reaches
-  the threshold (default 0.3) and the history covers at least two cycles.
-  When both are significant the weekly period wins only if its autocorrelation
-  is clearly higher (by 0.1); otherwise the shorter, daily period is used.
+  time in hours). A period in whole hours is significant when the
+  autocorrelation of the hourly means at that lag reaches the threshold
+  (default 0.3) and the history covers at least two cycles.
+
+  The candidate periods are a day (24 hours), a week (168 hours) and the periods
+  the `augurs` periodogram finds in the hourly means (`Autoangel.Native`,
+  3 to 168 hours). The periodogram is off by a sample or two, so each period it
+  finds is moved to the best lag within one hour of it. If the Rust library is
+  not loaded, only the day and the week are tried.
+
+  Of the significant periods, the shortest is used, unless a longer one has an
+  autocorrelation clearly higher (by 0.1). A period of 48 hours on a daily
+  pattern therefore loses to 24.
 
   A significant period installs one Baseline cell per phase, seeded from the
   hourly means: the median, the median absolute deviation and the count.
@@ -19,9 +27,12 @@ defmodule Autoangel.Detect.Seasonality do
   alias Autoangel.Kernel.State
 
   @periods [24, 168]
+  @min_period 3
+  @max_period 168
   @default_threshold 0.3
   @weekly_margin 0.1
 
+  @type period :: 3..168
   @type hourly :: [{integer(), number()}]
   @type cell :: %{med: float(), mad: float(), n: non_neg_integer()}
 
@@ -73,28 +84,78 @@ defmodule Autoangel.Detect.Seasonality do
   end
 
   @doc """
-  The significant period (24 or 168) of the hourly means, or `:none`.
+  The significant period, in hours, of the hourly means, or `:none`.
   """
-  @spec classify(hourly(), keyword()) :: {:ok, 24 | 168, float()} | :none
+  @spec classify(hourly(), keyword()) :: {:ok, period(), float()} | :none
   def classify(hourly, opts \\ []) do
     threshold = Keyword.get(opts, :threshold, @default_threshold)
 
     significant =
-      for period <- @periods,
+      for period <- candidates(hourly),
           value = acf(hourly, period),
           value != nil and value >= threshold,
           do: {period, value}
 
     case significant do
       [] -> :none
-      [{period, value}] -> {:ok, period, value}
-      [{24, daily}, {168, weekly}] when weekly > daily + @weekly_margin -> {:ok, 168, weekly}
-      [{24, daily}, {168, _weekly}] -> {:ok, 24, daily}
+      [first | rest] -> pick(first, rest)
     end
   end
 
+  # The shortest period, unless a longer one is clearly more regular.
+  defp pick({period, value}, []), do: {:ok, period, value}
+
+  defp pick({_, value} = best, [{_, other} = next | rest]),
+    do: pick(if(other > value + @weekly_margin, do: next, else: best), rest)
+
+  @doc "The periods to try, in hours, shortest first: a day, a week and the periodogram's."
+  @spec candidates(hourly()) :: [period()]
+  def candidates(hourly), do: Enum.uniq(Enum.sort(@periods ++ detected_periods(hourly)))
+
+  # The periodogram's periods, each moved to the best lag within one hour of it.
+  defp detected_periods(hourly) do
+    hourly
+    |> dense()
+    |> nif_periods()
+    |> Enum.flat_map(&best_near(hourly, &1))
+  end
+
+  defp best_near(hourly, period) do
+    scored =
+      for lag <- (period - 1)..(period + 1)//1,
+          lag >= @min_period and lag <= @max_period,
+          value = acf(hourly, lag),
+          do: {value, lag}
+
+    if scored == [], do: [], else: [scored |> Enum.max() |> elem(1)]
+  end
+
+  defp nif_periods(values) when length(values) < 8, do: []
+
+  defp nif_periods(values) do
+    Autoangel.Native.detect_periods(values)
+  rescue
+    ErlangError -> []
+  end
+
+  # One value per hour from the first to the last; a missing hour repeats the one before.
+  defp dense([]), do: []
+
+  defp dense(hourly) do
+    by_hour = Map.new(hourly)
+    {first, last} = by_hour |> Map.keys() |> Enum.min_max()
+
+    {values, _} =
+      Enum.map_reduce(first..last, by_hour[first] * 1.0, fn hour, previous ->
+        value = Map.get(by_hour, hour, previous) * 1.0
+        {value, value}
+      end)
+
+    values
+  end
+
   @doc "The per-phase cells for `period`, seeded from the hourly means."
-  @spec cells(hourly(), 24 | 168) :: [cell()]
+  @spec cells(hourly(), period()) :: [cell()]
   def cells(hourly, period) do
     by_phase = Enum.group_by(hourly, fn {hour, _} -> Integer.mod(hour, period) end, &elem(&1, 1))
 
@@ -114,7 +175,7 @@ defmodule Autoangel.Detect.Seasonality do
   Analyses `hourly` and returns the install decision:
   `{:install, period, cells}` or `:clear` (no significant period).
   """
-  @spec analyse(hourly(), keyword()) :: {:install, 24 | 168, [cell()]} | :clear
+  @spec analyse(hourly(), keyword()) :: {:install, period(), [cell()]} | :clear
   def analyse(hourly, opts \\ []) do
     case classify(hourly, opts) do
       {:ok, period, _acf} -> {:install, period, cells(hourly, period)}
@@ -123,8 +184,9 @@ defmodule Autoangel.Detect.Seasonality do
   end
 
   @doc "Installs the cells into an encoded kernel state."
-  @spec install(binary(), 24 | 168, [cell()]) :: {:ok, binary()} | {:error, :bad_state}
-  def install(state_bin, period, cells) when period in @periods and length(cells) == period do
+  @spec install(binary(), period(), [cell()]) :: {:ok, binary()} | {:error, :bad_state}
+  def install(state_bin, period, cells)
+      when period in @min_period..@max_period and length(cells) == period do
     with {:ok, state} <- State.decode(state_bin) do
       {:ok, State.encode(%{state | seasonal: %{period: period, cells: cells}})}
     end
@@ -136,7 +198,7 @@ defmodule Autoangel.Detect.Seasonality do
   end
 
   @doc "The period of an encoded kernel state in hours, or `nil`."
-  @spec period(binary()) :: 24 | 168 | nil
+  @spec period(binary()) :: period() | nil
   def period(state_bin) do
     case State.decode(state_bin) do
       {:ok, %{seasonal: %{period: period}}} -> period

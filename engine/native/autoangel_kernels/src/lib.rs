@@ -19,6 +19,29 @@ pub mod kernel {
     pub const PROMOTED_KERNELS: &[&str] = &[];
 }
 
+/// Period detection with the `augurs` periodogram.
+pub mod periods {
+    use augurs::seasons::{Detector, PeriodogramDetector};
+
+    /// The periods (in samples) the periodogram finds in `values`, strongest
+    /// first. Fewer than 8 values, values that are not finite, or values that
+    /// never change give none.
+    pub fn detect(values: &[f64]) -> Vec<usize> {
+        if values.len() < 8 || values.iter().any(|v| !v.is_finite()) {
+            return Vec::new();
+        }
+        let first = values[0];
+        if values.iter().all(|v| (*v - first).abs() < 1.0e-12) {
+            return Vec::new();
+        }
+        PeriodogramDetector::default()
+            .detect(values)
+            .into_iter()
+            .map(|p| p as usize)
+            .collect()
+    }
+}
+
 #[cfg(feature = "nif")]
 mod nif {
     #[rustler::nif]
@@ -41,6 +64,25 @@ mod panic_tests {
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
+
+    #[test]
+    fn periodogram_finds_a_daily_period_in_hourly_data() {
+        let values: Vec<f64> = (0..672)
+            .map(|h| (2.0 * std::f64::consts::PI * h as f64 / 24.0).sin())
+            .collect();
+        let found = crate::periods::detect(&values);
+        // The periodogram works in whole frequency bins, so it is off by a sample or two.
+        assert!(
+            found.iter().any(|p| (23..=25).contains(p)),
+            "found {found:?}"
+        );
+    }
+
+    #[test]
+    fn periodogram_gives_nothing_for_flat_or_short_data() {
+        assert!(crate::periods::detect(&[1.0; 100]).is_empty());
+        assert!(crate::periods::detect(&[1.0, 2.0, 3.0]).is_empty());
+    }
 
     #[test]
     fn exposes_plain_library_module_without_a_nif() {

@@ -5,3 +5,4 @@ target/
 erl_crash.dump
 cover/
 scripts/demo/data/
+engine/apps/autoangel_core/priv/native/

@@ -96,13 +96,17 @@ defmodule Autoangel.SeriesInspect do
 
   defp seasonality(%{seasonal: {type, period_ms}} = meta) do
     %{
-      "period" => if(type == :seasonal_weekly, do: "weekly", else: "daily"),
+      "period" => period_name(type),
       "period_hours" => div(period_ms, 3_600_000),
       "strength" => Map.get(meta, :seasonal_strength)
     }
   end
 
   defp seasonality(_meta), do: nil
+
+  defp period_name(:seasonal_weekly), do: "weekly"
+  defp period_name(:seasonal_daily), do: "daily"
+  defp period_name(_other), do: "other"
 
   defp open_since(%{open_value_anomaly: %{start_ms: start}}), do: start
   defp open_since(_meta), do: nil

@@ -35,7 +35,8 @@ Measured result: the Elixir kernel met the 2,000 Samples/s gate. This is a measu
 
 Rust is welcome in the Engine wherever its speed or its crates help. Nothing in this project avoids it. The earlier benchmark only showed that the Elixir kernel was fast enough at that time; it does not rule out Rust kernels or Rust crates (for example `augurs`).
 
-- `Autoangel.Kernel.Selected` picks the kernel implementation at compile time. It is `:elixir` today because no Rust kernel has been added yet.
+- `Autoangel.Kernel.Selected` picks the kernel implementation at compile time. It is `:elixir` today: scoring is still in Elixir.
+- Period detection uses `augurs` (periodogram) in a Rust NIF, `engine/native/autoangel_nif`. A trial on the demo data showed that augurs' MSTL + ETS forecast and its changepoint detector were worse than the Engine's own scoring, so only the period detection was taken.
 - A Rust kernel is added together with the shared state-encoding coverage, a Rust mirror of the score-bounds property, and NIF boundary tests.
 
 ## Provisional defaults

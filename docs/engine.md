@@ -8,6 +8,15 @@ The numbers in "Footprint" were measured with Engine version **0.1.0**. Their
 conditions are listed next to them. Measure again on your own hardware before you
 size a machine from them.
 
+## Seasonality periods
+
+The pattern search tries a day (24 hours), a week (168 hours) and the periods the
+`augurs` periodogram finds in the hourly means (3 to 168 hours). The periodogram runs
+in a Rust NIF, `engine/native/autoangel_nif`, and is off by a sample or two, so each
+period it finds is moved to the best lag within one hour. Of the periods that reach
+`[seasonality] threshold`, the shortest is used unless a longer one is clearly more
+regular (0.1 higher). If the NIF cannot be loaded, only the day and the week are tried.
+
 ## Start it
 
 The Engine is a release (`engine/mix.exs`, built by `mix release autoangel`) and an
@@ -121,7 +130,7 @@ Series, and 503 while it starts.
 `POST /api/v1/evaluate` scores a test value. Add `"value"` (a number) and, if you
 want, `"timestamp"` (ms; default now). The answer's `evaluation` has `score`,
 `threshold`, `anomalous`, `lower` and `upper` (the normal range), `baseline`
-(`robust`, `seasonal_daily` or `seasonal_weekly`) and `learning`. Persistence is not
+(`robust`, `seasonal_daily`, `seasonal_weekly` or `seasonal_period`) and `learning`. Persistence is not
 applied: one value alone never opens an anomaly.
 
 ```sh
@@ -132,7 +141,7 @@ curl -H "Authorization: Bearer $AUTOANGEL_CONTROL_API_TOKEN" \
 
 `POST /api/v1/series/detail` describes the Series: `status`, `warming`,
 `first_ts`, `latest_ts`, `latest_value`, `typical_interval_ms`,
-`learning_ends_at`, `seasonality` (`period`, `period_hours`, `strength`, or null),
+`learning_ends_at`, `seasonality` (`period`: `daily`, `weekly` or `other`; `period_hours`; `strength`; or null),
 `last_level_shift_ts`, `open_anomaly_since`, `direction` and `sensitivity`.
 
 ## The read-only database role

@@ -8,7 +8,7 @@ defmodule Autoangel.Kernel.State do
   @window_limit 65_535
   @max_window_bytes 4 * 1024 * 1024
   @spacing_capacity 16
-  @seasonal_periods [24, 168]
+  @seasonal_periods 3..168
   @max_longterm_blocks 255
   @max_centroids_per_block 65_535
 

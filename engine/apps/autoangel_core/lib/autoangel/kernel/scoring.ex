@@ -374,7 +374,7 @@ defmodule Autoangel.Kernel.Scoring do
       cell = Enum.at(cells, index)
 
       if cell && cell.n >= @min_cell_samples,
-        do: {cell, if(period == 24, do: :seasonal_daily, else: :seasonal_weekly)},
+        do: {cell, seasonal_type(period)},
         else: nil
     end
 
@@ -398,7 +398,14 @@ defmodule Autoangel.Kernel.Scoring do
 
     defp center(result), do: (result.lower + result.upper) / 2
 
-    defp seasonal?(%{baseline_type: type}), do: type in [:seasonal_daily, :seasonal_weekly]
+    @doc "The Baseline type for a period in hours."
+    @spec seasonal_type(pos_integer()) :: :seasonal_daily | :seasonal_weekly | :seasonal_period
+    def seasonal_type(24), do: :seasonal_daily
+    def seasonal_type(168), do: :seasonal_weekly
+    def seasonal_type(_period), do: :seasonal_period
+
+    defp seasonal?(%{baseline_type: type}),
+      do: type in [:seasonal_daily, :seasonal_weekly, :seasonal_period]
 
     defp update_seasonal(nil, _ts, _value), do: nil
     defp update_seasonal(seasonal, _ts, nil), do: seasonal

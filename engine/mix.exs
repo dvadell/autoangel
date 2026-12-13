@@ -17,8 +17,9 @@ defmodule Autoangel.Engine.MixProject do
 
   # The Engine release. The plugin set is fixed in `config/prod.exs`; the
   # configuration file is read at start from AUTOANGEL_CONFIG (`config/runtime.exs`).
-  # No Rust kernel is promoted (docs/decisions.md), so there is no NIF to package;
-  # the application list below is the whole release.
+  # The release holds one NIF, `engine/native/autoangel_nif` (period detection).
+  # Rustler builds it with cargo while `autoangel_core` compiles, so the NIF is
+  # for the architecture of the build machine.
   defp releases do
     [
       autoangel: [
