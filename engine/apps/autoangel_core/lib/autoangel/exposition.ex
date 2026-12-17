@@ -38,6 +38,7 @@ defmodule Autoangel.Exposition do
 
   @spec print([Family.t()]) :: list()
   def print(families) when is_list(families), do: Enum.map(families, &print_family/1)
+  def print(_families), do: []
 
   defp print_family(family) do
     type_line =
@@ -57,8 +58,6 @@ defmodule Autoangel.Exposition do
 
     [sample.name, print_labels(sample.labels), " ", print_value(sample.value), timestamp, "\n"]
   end
-
-  def print(_families), do: []
 
   defp parse_lines([], families, metadata, samples, _seen) do
     family_map =
@@ -124,33 +123,6 @@ defmodule Autoangel.Exposition do
     end
   end
 
-  defp parse_help(name, help, number, rest, families, metadata, samples, seen) do
-    cond do
-      not valid_name?(name) ->
-        error(number, "invalid HELP line")
-
-      Map.has_key?(metadata, name) and Map.has_key?(Map.get(metadata, name), :help) ->
-        error(number, "duplicate HELP line")
-
-      Map.has_key?(samples, name) ->
-        error(number, "HELP line must precede samples")
-
-      not String.valid?(help) ->
-        error(number, "invalid HELP text")
-
-      true ->
-        value = unescape_help(help)
-
-        parse_lines(
-          rest,
-          Map.put_new(families, name, true),
-          Map.update(metadata, name, %{help: value}, &Map.put(&1, :help, value)),
-          samples,
-          seen
-        )
-    end
-  end
-
   defp parse_comment("TYPE " <> content, number, rest, families, metadata, samples, seen) do
     case String.split(content, " ", parts: 2) do
       [name, type] ->
@@ -183,6 +155,33 @@ defmodule Autoangel.Exposition do
 
   defp parse_comment(_comment, _number, rest, families, metadata, samples, seen),
     do: parse_lines(rest, families, metadata, samples, seen)
+
+  defp parse_help(name, help, number, rest, families, metadata, samples, seen) do
+    cond do
+      not valid_name?(name) ->
+        error(number, "invalid HELP line")
+
+      Map.has_key?(metadata, name) and Map.has_key?(Map.get(metadata, name), :help) ->
+        error(number, "duplicate HELP line")
+
+      Map.has_key?(samples, name) ->
+        error(number, "HELP line must precede samples")
+
+      not String.valid?(help) ->
+        error(number, "invalid HELP text")
+
+      true ->
+        value = unescape_help(help)
+
+        parse_lines(
+          rest,
+          Map.put_new(families, name, true),
+          Map.update(metadata, name, %{help: value}, &Map.put(&1, :help, value)),
+          samples,
+          seen
+        )
+    end
+  end
 
   defp parse_sample(content, number, rest, families, metadata, samples, seen) do
     with {:ok, name, labels, value_text, timestamp_text} <- split_sample(content),

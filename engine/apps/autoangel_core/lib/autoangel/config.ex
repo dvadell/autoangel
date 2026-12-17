@@ -129,19 +129,6 @@ defmodule Autoangel.Config do
     end
   end
 
-  defp parse_value(<<34, rest::binary>>) do
-    case parse_quoted(rest, []) do
-      {:ok, value, ""} ->
-        {:ok, value}
-
-      {:ok, value, trailing} ->
-        if String.trim(trailing) == "", do: {:ok, value}, else: {:error, :invalid_value}
-
-      :error ->
-        {:error, :invalid_value}
-    end
-  end
-
   defp parse_quoted(<<>>, _acc), do: :error
 
   defp parse_quoted(<<34, rest::binary>>, acc),
@@ -162,6 +149,19 @@ defmodule Autoangel.Config do
   end
 
   defp parse_quoted(<<code, rest::binary>>, acc), do: parse_quoted(rest, [<<code>> | acc])
+
+  defp parse_value(<<34, rest::binary>>) do
+    case parse_quoted(rest, []) do
+      {:ok, value, ""} ->
+        {:ok, value}
+
+      {:ok, value, trailing} ->
+        if String.trim(trailing) == "", do: {:ok, value}, else: {:error, :invalid_value}
+
+      :error ->
+        {:error, :invalid_value}
+    end
+  end
 
   defp parse_value("true"), do: {:ok, true}
   defp parse_value("false"), do: {:ok, false}
