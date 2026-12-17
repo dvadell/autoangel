@@ -1,19 +1,16 @@
 defmodule Autoangel.Kernel.Selected do
   @moduledoc """
-  Compile-time selected kernel implementation.
-
-  The M0 NIF gate promotes kernels individually. An empty promotion set keeps
-  the Elixir reference implementation selected and does not load a Rust NIF.
+  The scoring entry point the Workers use. It calls the detector chosen at
+  start-up (`Autoangel.Detector`, `AUTOANGEL_DETECTOR`, default `"robust"`).
   """
-
-  @selected_implementation :elixir
-  @implementation Autoangel.Kernel.Scoring.Elixir
 
   @type implementation :: :elixir
 
+  @doc "The language of the scoring kernel. Every detector today is Elixir."
   @spec implementation() :: implementation()
-  def implementation, do: @selected_implementation
+  def implementation, do: :elixir
 
+  @doc "Scores Samples with the detector in use."
   def score(state, samples, params \\ %Autoangel.Kernel.Params{}),
-    do: @implementation.score(state, samples, params)
+    do: Autoangel.Detector.score(state, samples, params)
 end

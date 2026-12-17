@@ -6,8 +6,8 @@ defmodule Autoangel.Workers.HistoryOps do
   """
 
   alias Autoangel.Detect.Seasonality
+  alias Autoangel.Detector
   alias Autoangel.History
-  alias Autoangel.Kernel.Scoring.Elixir, as: Scoring
 
   @hour_ms 3_600_000
 
@@ -99,7 +99,7 @@ defmodule Autoangel.Workers.HistoryOps do
   def apply_decision(entry, :keep), do: entry
 
   def apply_decision(entry, :clear) do
-    case Seasonality.clear(entry.kernel_state) do
+    case Detector.clear_seasonal(entry.kernel_state) do
       {:ok, state} ->
         meta = entry.meta |> Map.put(:seasonal, nil) |> Map.put(:seasonal_strength, nil)
         %{entry | kernel_state: state, meta: meta}
@@ -116,9 +116,9 @@ defmodule Autoangel.Workers.HistoryOps do
   end
 
   def apply_decision(entry, {:install, period, cells}) do
-    case Seasonality.install(entry.kernel_state, period, cells) do
+    case Detector.install_seasonal(entry.kernel_state, period, cells) do
       {:ok, state} ->
-        type = Scoring.seasonal_type(period)
+        type = Detector.seasonal_type(period)
         %{entry | kernel_state: state, meta: %{entry.meta | seasonal: {type, period * @hour_ms}}}
 
       {:error, _} ->

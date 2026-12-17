@@ -294,7 +294,9 @@ defmodule Autoangel.Kernel.Scoring do
       center = (result.lower + result.upper) / 2
       offset = (median(recent) - center) / max(result.scale, params.scale_floor)
 
-      far? = if candidate.direction == :up, do: offset >= @shift_sigma, else: offset <= -@shift_sigma
+      far? =
+        if candidate.direction == :up, do: offset >= @shift_sigma, else: offset <= -@shift_sigma
+
       far? and steady?(Enum.take(window, -candidate.count), params)
     end
 

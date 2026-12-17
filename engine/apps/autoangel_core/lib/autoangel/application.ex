@@ -9,6 +9,7 @@ defmodule Autoangel.Application do
     explicit_config? = is_map(Application.get_env(:autoangel_core, :config))
     config = load_config()
     Application.put_env(:autoangel_core, :config, config, persistent: true)
+    select_detector(config)
     Autoangel.Metrics.ensure_started()
 
     pool_size = get_in(config, [:workers, :pool_size]) || System.schedulers_online()
@@ -133,6 +134,21 @@ defmodule Autoangel.Application do
         :sensitivity,
         :series_overrides
       ])
+
+  # The configuration check already refused an unknown name, so this only fails
+  # for a hand-built test configuration.
+  defp select_detector(config) do
+    name = get_in(config, [:detector, :name]) || Autoangel.Detector.default()
+
+    case Autoangel.Detector.select(name) do
+      {:ok, module} ->
+        Logger.info("anomaly detector: #{name} (#{inspect(module)})")
+
+      {:error, :unknown_detector} ->
+        Logger.error("invalid configuration setting: detector")
+        exit({:shutdown, {:invalid_configuration, [:detector]}})
+    end
+  end
 
   @doc "Kernel parameters from the level-shift and drift settings of the configuration."
   @spec kernel_params(map()) :: Autoangel.Kernel.Params.t()

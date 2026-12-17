@@ -14,7 +14,6 @@ defmodule Autoangel.SeriesInspect do
 
   alias Autoangel.Detect.Decision
   alias Autoangel.Kernel
-  alias Autoangel.Kernel.State
 
   @doc """
   Scores `value` at `ts` (ms) on a copy of `entry`'s kernel state. Returns
@@ -88,9 +87,9 @@ defmodule Autoangel.SeriesInspect do
   end
 
   defp latest(entry) do
-    case State.decode(entry.kernel_state) do
-      {:ok, %{prev: {ts, value}}} -> {ts, value}
-      _ -> {nil, nil}
+    case Autoangel.Detector.latest(entry.kernel_state) do
+      {ts, value} -> {ts, value}
+      nil -> {nil, nil}
     end
   end
 

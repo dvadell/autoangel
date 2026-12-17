@@ -23,6 +23,7 @@ defmodule Autoangel.Config do
     seasonality: %{threshold: 0.3, interval: 21_600},
     level_shift: %{min_samples: 10},
     drift: %{threshold: 3.0, window: 4_096},
+    detector: %{name: "robust"},
     sensitivity: 1.0,
     series_overrides: [],
     scrape_targets: [],
@@ -256,7 +257,8 @@ defmodule Autoangel.Config do
     {[:http, :control_port], "AUTOANGEL_HTTP_CONTROL_PORT", :integer},
     {[:learning, :duration], "AUTOANGEL_LEARNING_DURATION", :integer},
     {[:learning, :cycles], "AUTOANGEL_LEARNING_CYCLES", :integer},
-    {[:seasonality, :interval], "AUTOANGEL_SEASONALITY_INTERVAL", :integer}
+    {[:seasonality, :interval], "AUTOANGEL_SEASONALITY_INTERVAL", :integer},
+    {[:detector, :name], "AUTOANGEL_DETECTOR", :string}
   ]
 
   defp safe_apply_secret_env(config, env) do
@@ -373,6 +375,7 @@ defmodule Autoangel.Config do
       {:level_shift_min_samples, section(config, :level_shift)[:min_samples], &positive_integer?/1},
       {:drift_threshold, section(config, :drift)[:threshold], &positive_number?/1},
       {:drift_window, section(config, :drift)[:window], &(positive_integer?(&1) and &1 <= 65_535)},
+      {:detector, section(config, :detector)[:name], &Autoangel.Detector.known?/1},
       {:sensitivity, config[:sensitivity], &valid_sensitivity?/1},
       {:series_overrides, config[:series_overrides], &valid_series_overrides?/1},
       {:storage_backend, storage[:backend], &valid_backend?/1},

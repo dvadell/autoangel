@@ -35,6 +35,7 @@ services:
       # Look for daily, weekly or other patterns every 15 s (default 6 h), so a fresh
       # mass-loader run gets its pattern quickly. Use the default in production.
       AUTOANGEL_SEASONALITY_INTERVAL: "15"
+      AUTOANGEL_DETECTOR: "robust"
     ports:
       - "127.0.0.1:9400:9400"
       - "127.0.0.1:9401:9401"

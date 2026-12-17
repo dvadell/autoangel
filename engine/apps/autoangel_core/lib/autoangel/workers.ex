@@ -75,7 +75,7 @@ defmodule Autoangel.Workers.Worker do
   @moduledoc "Owns Series state, scores bounded batches, and runs missing-data sweeps."
   use GenServer
   require Logger
-  alias Autoangel.{Alert.Dispatcher, Detect.Decision, Kernel, Kernel.Params, Kernel.State}
+  alias Autoangel.{Alert.Dispatcher, Detect.Decision, Kernel, Kernel.Params}
   alias Autoangel.Exposition.Sample
   alias Autoangel.History
   alias Autoangel.Storage.{Rows, Writer}
@@ -417,9 +417,9 @@ defmodule Autoangel.Workers.Worker do
 
   defp restore_entry({key, {1, state_bin, meta_bin}}, series)
        when is_binary(state_bin) and is_binary(meta_bin) do
-    with {:ok, decoded} <- State.decode(state_bin),
+    with {:ok, kind} <- Autoangel.Detector.state_kind(state_bin),
          {:ok, meta} <- safe_term(meta_bin) do
-      Map.put(series, key, %{key: key, kind: decoded.kind, kernel_state: state_bin, meta: meta})
+      Map.put(series, key, %{key: key, kind: kind, kernel_state: state_bin, meta: meta})
     else
       _ ->
         Logger.error("unreadable checkpoint data for series #{inspect(key)}; starting fresh")
@@ -641,7 +641,7 @@ defmodule Autoangel.Workers.Worker do
         if reason == :invalid_samples do
           series
         else
-          %{series | kernel_state: State.encode(State.new(kind: series.kind))}
+          %{series | kernel_state: Autoangel.Detector.new_state(series.kind)}
         end
     end
   end
@@ -807,7 +807,7 @@ defmodule Autoangel.Workers.Worker do
     %{
       key: key,
       kind: kind,
-      kernel_state: State.encode(State.new(kind: kind)),
+      kernel_state: Autoangel.Detector.new_state(kind),
       meta: meta,
       band: nil,
       stored?: true

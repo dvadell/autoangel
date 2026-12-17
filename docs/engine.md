@@ -57,7 +57,32 @@ AUTOANGEL_STORAGE_CONNECTION=ecto://user:pass@host:5432/autoangel \
 9401 by default). `AUTOANGEL_LEARNING_DURATION` (seconds, default 86400) and
 `AUTOANGEL_LEARNING_CYCLES` (default 2) set how long a new Series learns before it
 alerts. `AUTOANGEL_SEASONALITY_INTERVAL` (seconds, default 21600) sets how often the
-Engine looks for daily and weekly patterns. Every other setting keeps its default unless a file changes it.
+Engine looks for daily and weekly patterns. `AUTOANGEL_DETECTOR` (default `robust`)
+picks the anomaly detector; see "Detectors" below. Every other setting keeps its default unless a file changes it.
+
+### Detectors
+
+The scoring algorithm is a plugin. Each detector is one file in
+`engine/apps/autoangel_core/lib/autoangel/detector/` that declares
+`@behaviour Autoangel.Detector`. The Engine finds every such module at start-up,
+so adding a detector means adding one file and rebuilding. Pick one with
+`AUTOANGEL_DETECTOR=<name>` (or `[detector] name = "<name>"` in the file). An
+unknown name stops the Engine with `invalid configuration setting: detector`.
+
+| Callback | Required | Job |
+|---|---|---|
+| `name/0` | yes | the name `AUTOANGEL_DETECTOR` uses |
+| `new_state/1` | yes | a fresh state (a binary) for a `:gauge` or `:counter` Series |
+| `state_kind/1` | yes | reads the kind back from a state; an error means "start fresh" |
+| `score/3` | yes | pure: scores Samples in order, returns the new state and one result each |
+| `latest/1` | no | the last `{ts, value}` in a state, for the series detail call |
+| `install_seasonal/3`, `clear_seasonal/1`, `seasonal_type/1` | no | take the period the Engine finds in history |
+
+Each `score/3` result is a map with the keys `Autoangel.Kernel.Scoring.Elixir`
+returns, because the Engine's decision layer reads them. The first detector,
+`robust` (`detector/robust.ex`), wraps that kernel. A detector without the
+seasonal callbacks keeps its own state when patterns are found. Switching
+detectors makes old checkpoints unreadable, so each Series learns again.
 
 Secrets can come from the environment instead of the file, so they stay out of the
 file: `AUTOANGEL_INGEST_TOKEN`, `AUTOANGEL_INGEST_PASSWORD`,
