@@ -221,6 +221,41 @@ defmodule Autoangel.ConfigTest do
     end
   end
 
+  describe "Telegram environment variables" do
+    @base_env %{
+      "AUTOANGEL_INGEST_TOKEN" => "ingest-secret",
+      "AUTOANGEL_CONTROL_API_TOKEN" => "control-secret",
+      "AUTOANGEL_STORAGE_BACKEND" => "none"
+    }
+
+    test "the token and chat reach the telegram plugin section" do
+      env =
+        Map.merge(@base_env, %{
+          "AUTOANGEL_TELEGRAM_BOT_TOKEN" => "1:abc",
+          "AUTOANGEL_TELEGRAM_CHAT_ID" => "-100"
+        })
+
+      # The test build has no telegram plugin compiled in, so the section is found but unknown.
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:shutdown, {:invalid_configuration, errors}} = catch_exit(Config.load("\n", env))
+        assert "plugins.telegram: unknown plugin" in errors
+      end)
+    end
+
+    test "without the variables no telegram section exists" do
+      assert {:ok, config} = Config.load("\n", @base_env)
+      refute Map.has_key?(config.plugins, :telegram)
+    end
+
+    test "a bad feedback flag is refused" do
+      env = Map.put(@base_env, "AUTOANGEL_TELEGRAM_FEEDBACK_BUTTONS", "maybe")
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:shutdown, {:invalid_configuration, _}} = catch_exit(Config.load("\n", env))
+      end)
+    end
+  end
+
   defp assert_invalid_setting(source, setting) do
     log =
       ExUnit.CaptureLog.capture_log(fn ->

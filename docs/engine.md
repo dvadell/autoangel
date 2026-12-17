@@ -58,7 +58,9 @@ AUTOANGEL_STORAGE_CONNECTION=ecto://user:pass@host:5432/autoangel \
 `AUTOANGEL_LEARNING_CYCLES` (default 2) set how long a new Series learns before it
 alerts. `AUTOANGEL_SEASONALITY_INTERVAL` (seconds, default 21600) sets how often the
 Engine looks for daily and weekly patterns. `AUTOANGEL_DETECTOR` (default `robust`)
-picks the anomaly detector; see "Detectors" below. Every other setting keeps its default unless a file changes it.
+picks the anomaly detector; see "Detectors" below. `AUTOANGEL_TELEGRAM_BOT_TOKEN` and
+`AUTOANGEL_TELEGRAM_CHAT_ID` turn on the Telegram alerts with no file (set both);
+`AUTOANGEL_TELEGRAM_FEEDBACK_BUTTONS=false` removes the "mute" and "this was normal" buttons. Every other setting keeps its default unless a file changes it.
 
 ### Detectors
 

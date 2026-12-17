@@ -258,7 +258,10 @@ defmodule Autoangel.Config do
     {[:learning, :duration], "AUTOANGEL_LEARNING_DURATION", :integer},
     {[:learning, :cycles], "AUTOANGEL_LEARNING_CYCLES", :integer},
     {[:seasonality, :interval], "AUTOANGEL_SEASONALITY_INTERVAL", :integer},
-    {[:detector, :name], "AUTOANGEL_DETECTOR", :string}
+    {[:detector, :name], "AUTOANGEL_DETECTOR", :string},
+    {[:plugins, :telegram, :bot_token], "AUTOANGEL_TELEGRAM_BOT_TOKEN", :string},
+    {[:plugins, :telegram, :chat_id], "AUTOANGEL_TELEGRAM_CHAT_ID", :string},
+    {[:plugins, :telegram, :feedback_buttons], "AUTOANGEL_TELEGRAM_FEEDBACK_BUTTONS", :boolean}
   ]
 
   defp safe_apply_secret_env(config, env) do
@@ -279,6 +282,12 @@ defmodule Autoangel.Config do
   end
 
   defp plain_env_value(:string, _name, value), do: value
+
+  defp plain_env_value(:boolean, _name, value) when value in ["true", "1"], do: true
+  defp plain_env_value(:boolean, _name, value) when value in ["false", "0"], do: false
+
+  defp plain_env_value(:boolean, name, _value),
+    do: raise(ArgumentError, "#{name} must be true or false")
 
   defp plain_env_value(:integer, name, value) do
     case Integer.parse(value) do
