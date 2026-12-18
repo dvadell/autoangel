@@ -214,3 +214,8 @@ button[disabled] {
   background: #fff;
   padding: 20px;
 }
+
+.console-card svg.graph-row__preview {
+  border: 0;
+  background: none;
+}
