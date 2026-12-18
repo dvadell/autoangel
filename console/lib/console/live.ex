@@ -164,6 +164,129 @@ defmodule Console.AnomalyListLive do
   end
 end
 
+defmodule Console.GraphsLive.Index do
+  @moduledoc """
+  `/graphs`: the Angelweb list. One row per Series with a status icon (ok, not ok,
+  no data), its name and a sparkline of its last values; a filter box. Each row
+  opens the Series page.
+  """
+  use Phoenix.LiveView
+
+  import Console.Components
+
+  alias Console.GraphStatus
+
+  @impl true
+  def mount(params, _session, socket), do: {:ok, load(socket, Map.get(params, "q", ""))}
+
+  @impl true
+  def handle_event("filter", %{"q" => term}, socket), do: {:noreply, load(socket, term)}
+
+  defp load(socket, term) do
+    case Console.Data.impl().graphs(term) do
+      {:ok, rows} ->
+        rows = Enum.map(rows, &Map.put(&1, :graph_status, GraphStatus.status(&1)))
+        assign(socket, term: term, rows: rows, error: false)
+
+      {:error, :database} ->
+        assign(socket, term: term, rows: [], error: true)
+    end
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <.page status={@status}>
+      <h1>Graphs</h1>
+      <form phx-change="filter" phx-submit="filter" id="filter">
+        <label for="q">Filter graphs</label>
+        <input
+          type="search"
+          id="q"
+          name="q"
+          value={@term}
+          phx-debounce="300"
+          autocomplete="off"
+          placeholder="Filter graphs..."
+        />
+      </form>
+      <p :if={@error} class="error" role="alert" id="db-error">
+        The database could not be read. Your filter “{@term}” is kept; try again shortly.
+      </p>
+      <p :if={!@error and @rows == [] and @term != ""} id="no-match">No graphs match “{@term}”.</p>
+      <p :if={!@error and @rows == [] and @term == ""} id="empty">No graphs are stored yet.</p>
+      <div :if={@rows != []} class="graphs-table" id="graphs">
+        <div class="graphs-table__head" aria-hidden="true">
+          <div class="graphs-table__cols">
+            <span class="graphs-table__status">Status</span>
+            <span>Name</span>
+          </div>
+          <span>Preview</span>
+        </div>
+        <ul class="graphs-table__list">
+          <li :for={r <- @rows} id={"graph-#{r.series.id}"}>
+            <a href={"/series/#{r.series.id}"} class="graph-row">
+              <span class="graphs-table__cols">
+                <span class="graphs-table__status"><.status_icon status={r.graph_status} /></span>
+                <span class="graph-row__name">{series_label(r.series)}</span>
+              </span>
+              <.sparkline values={r.spark} />
+            </a>
+          </li>
+        </ul>
+      </div>
+    </.page>
+    """
+  end
+end
+
+defmodule Console.GraphsLive.Show do
+  @moduledoc """
+  `/graphs/:name`: the Angelweb address of a graph. One Series with that exact
+  name goes straight to its page. Several (for example one per `reporter`) are
+  listed to choose from.
+  """
+  use Phoenix.LiveView
+
+  import Console.Components
+
+  @impl true
+  def mount(%{"name" => name}, _session, socket) do
+    case Console.Data.impl().list_series(name) do
+      {:ok, found} ->
+        case Enum.filter(found, &(&1.name == name)) do
+          [only] ->
+            {:ok,
+             push_navigate(assign(socket, name: name, matches: [], error: false),
+               to: "/series/#{only.id}"
+             )}
+
+          matches ->
+            {:ok, assign(socket, name: name, matches: matches, error: false)}
+        end
+
+      {:error, :database} ->
+        {:ok, assign(socket, name: name, matches: [], error: true)}
+    end
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <.page status={@status}>
+      <h1>{@name}</h1>
+      <p :if={@error} class="error" role="alert" id="db-error">
+        The database could not be read. Try again shortly.
+      </p>
+      <p :if={!@error and @matches == []} id="not-found">No graph is named “{@name}”.</p>
+      <ul :if={@matches != []} id="matches">
+        <li :for={s <- @matches}><a href={"/series/#{s.id}"}>{series_label(s)}</a></li>
+      </ul>
+    </.page>
+    """
+  end
+end
+
 defmodule Console.SeriesLive.Index do
   @moduledoc "`/series`: every Series with its stored status; case-sensitive substring search."
   use Phoenix.LiveView
@@ -248,9 +371,15 @@ defmodule Console.SeriesLive.Show do
           error: nil,
           feedback_target: EngineClient.series_target(series),
           test_input: %{"value" => "", "at" => ""},
-          test_result: nil
+          test_result: nil,
+          playing: true,
+          chart_version: 0,
+          editing: false,
+          edit_result: nil
         )
         |> load_info()
+        |> load_graph()
+        |> schedule_tick()
 
       {:ok, []} ->
         assign(socket, series: nil, error: nil)
@@ -261,20 +390,53 @@ defmodule Console.SeriesLive.Show do
   end
 
   @impl true
-  def handle_params(params, _uri, %{assigns: %{series: %{} = series}} = socket) do
+  def handle_params(params, _uri, %{assigns: %{series: %{}}} = socket) do
     label = if List.keymember?(Chart.ranges(), params["range"], 0), do: params["range"], else: "24h"
-    now = DateTime.utc_now()
-    from = DateTime.add(now, -Chart.range_seconds(label), :second)
-
-    socket = assign(socket, range: label, from: from, to: now)
-
-    case Data.impl().chart(series, from, now, now, []) do
-      {:ok, chart} -> {:noreply, assign(socket, chart: chart, chart_error: false)}
-      {:error, :database} -> {:noreply, assign(socket, chart: nil, chart_error: true)}
-    end
+    {:noreply, socket |> assign(range: label) |> load_chart()}
   end
 
   def handle_params(_params, _uri, socket), do: {:noreply, socket}
+
+  @tick_ms 10_000
+
+  # The chart over the chosen range, ending now.
+  defp load_chart(%{assigns: %{series: series, range: label}} = socket) do
+    now = DateTime.utc_now()
+    from = DateTime.add(now, -Chart.range_seconds(label), :second)
+    socket = assign(socket, from: from, to: now)
+
+    case Data.impl().chart(series, from, now, now, []) do
+      {:ok, chart} -> assign(socket, chart: chart, chart_error: false)
+      {:error, :database} -> assign(socket, chart: nil, chart_error: true)
+    end
+  end
+
+  # The graph's title, notes and newest events.
+  defp load_graph(socket) do
+    case Data.impl().graph_info(socket.assigns.series.name, 10) do
+      {:ok, %{meta: meta, events: events}} -> assign(socket, meta: meta, events: events)
+      {:error, :database} -> assign(socket, meta: nil, events: [])
+    end
+  end
+
+  defp schedule_tick(socket) do
+    if connected?(socket), do: Process.send_after(self(), :tick, @tick_ms)
+    socket
+  end
+
+  @impl true
+  def handle_info(:tick, %{assigns: %{series: %{}}} = socket) do
+    socket = schedule_tick(socket)
+
+    if socket.assigns.playing do
+      socket = socket |> load_chart() |> load_graph() |> update(:chart_version, &(&1 + 1))
+      {:noreply, socket}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info(_message, socket), do: {:noreply, socket}
 
   # Stored first and last samples come from the database; what the Engine knows
   # (status, pattern, level shift) from its Control_API, only once connected.
@@ -308,6 +470,29 @@ defmodule Console.SeriesLive.Show do
 
   def handle_event("refresh-info", _params, socket), do: {:noreply, load_info(socket)}
 
+  def handle_event("toggle-play", _params, socket),
+    do: {:noreply, assign(socket, playing: not socket.assigns.playing)}
+
+  def handle_event("toggle-edit", _params, socket),
+    do: {:noreply, assign(socket, editing: not socket.assigns.editing, edit_result: nil)}
+
+  # The Engine writes the title and notes to the database a moment later, so the
+  # page shows what was saved without waiting for the next read.
+  def handle_event("save-graph", params, socket) do
+    fields = %{"title" => String.trim(params["title"] || ""), "notes" => params["notes"] || ""}
+
+    case EngineClient.impl().graph_update(socket.assigns.series.name, fields) do
+      :ok ->
+        meta =
+          Map.merge(socket.assigns.meta || %{}, %{title: fields["title"], notes: fields["notes"]})
+
+        {:noreply, assign(socket, meta: meta, editing: false, edit_result: {:ok, "saved"})}
+
+      {:error, reason} ->
+        {:noreply, assign(socket, edit_result: {:error, reason})}
+    end
+  end
+
   @impl true
   def render(%{series: nil} = assigns) do
     ~H"""
@@ -324,8 +509,31 @@ defmodule Console.SeriesLive.Show do
   def render(assigns) do
     ~H"""
     <.page status={@status}>
-      <h1>{series_label(@series)}</h1>
+      <h1>{graph_title(@meta, @series)}</h1>
+      <p :if={graph_title(@meta, @series) != series_label(@series)} class="weak">
+        {series_label(@series)}
+      </p>
       <p>Kind: {@series.kind}. Status: {@series.status}.</p>
+      <div class="graph-tools">
+        <button type="button" phx-click="toggle-edit" id="edit-toggle">
+          {if @editing, do: "cancel", else: "edit title and notes"}
+        </button>
+        <button type="button" phx-click="toggle-play" id="play-toggle" aria-pressed={to_string(@playing)}>
+          {if @playing, do: "⏸ pause live", else: "▶ play live"}
+        </button>
+      </div>
+      <form :if={@editing} phx-submit="save-graph" id="graph-form">
+        <label for="graph-title">Title</label>
+        <input type="text" id="graph-title" name="title" value={(@meta && @meta[:title]) || ""} maxlength="200" />
+        <label for="graph-notes">Notes</label>
+        <textarea id="graph-notes" name="notes" rows="5" maxlength="10000">{(@meta && @meta[:notes]) || ""}</textarea>
+        <button type="submit" phx-disable-with="Saving…" disabled={!@status.engine_ready}>save</button>
+        <span :if={!@status.engine_ready}>Saving is unavailable: the Engine is not ready.</span>
+      </form>
+      <p :if={match?({:ok, _}, @edit_result)} class="notice" role="status">Saved.</p>
+      <p :if={match?({:error, _}, @edit_result)} class="error" role="alert">
+        Not saved: {elem(@edit_result, 1)}.
+      </p>
       <.feedback_buttons status={@status} result={@feedback_result} />
       <nav aria-label="Range" id="ranges">
         <.link
@@ -346,8 +554,20 @@ defmodule Console.SeriesLive.Show do
         from={@from}
         to={@to}
         label={series_label(@series)}
+        version={@chart_version}
       />
       <p :if={@series.kind == "counter"}>Counter values are shown as a per-second rate.</p>
+      <section :if={@meta && @meta[:notes] not in [nil, ""]} id="notes">
+        <h2>Notes</h2>
+        <p style="white-space: pre-wrap">{@meta[:notes]}</p>
+      </section>
+      <section id="events">
+        <h2>Events</h2>
+        <p :if={@events == []}>No events.</p>
+        <ul :if={@events != []}>
+          <li :for={e <- @events}>{format_time(e.ts)}: {e.text}</li>
+        </ul>
+      </section>
       <.series_info edges={@edges} detail={@detail} />
       <.test_value status={@status} input={@test_input} result={@test_result} />
     </.page>

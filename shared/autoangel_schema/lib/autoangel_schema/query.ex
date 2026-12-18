@@ -96,7 +96,17 @@ defmodule AutoangelSchema.Query do
   """
   import Ecto.Query
 
-  alias AutoangelSchema.{Anomaly, AnomalyCandidate, BaselineBand, EngineStatus, Sample, Series}
+  alias AutoangelSchema.{
+    Anomaly,
+    AnomalyCandidate,
+    BaselineBand,
+    EngineStatus,
+    GraphEvent,
+    GraphMeta,
+    Sample,
+    Series
+  }
+
   alias AutoangelSchema.Query.Bounds
 
   @doc """
@@ -249,6 +259,23 @@ defmodule AutoangelSchema.Query do
       where: c.anomaly_id in ^ids,
       order_by: [asc: c.anomaly_id, asc: c.rank],
       limit: ^b.row_limit
+    )
+  end
+
+  @doc "The graph data (title, notes, units, limits) of at most `row_limit` of the named graphs."
+  @spec graph_meta([String.t()], Bounds.t()) :: Ecto.Query.t()
+  def graph_meta(names, %Bounds{} = b) when is_list(names) do
+    names = Enum.take(names, b.row_limit)
+    from(g in GraphMeta, where: g.name in ^names, order_by: [asc: g.name], limit: ^b.row_limit)
+  end
+
+  @doc "The newest events of one graph, at most `limit` (never more than `row_limit`)."
+  @spec graph_events(String.t(), pos_integer(), Bounds.t()) :: Ecto.Query.t()
+  def graph_events(name, limit, %Bounds{} = b) when is_binary(name) and is_integer(limit) do
+    from(e in GraphEvent,
+      where: e.name == ^name,
+      order_by: [desc: e.ts, desc: e.id],
+      limit: ^min(limit, b.row_limit)
     )
   end
 

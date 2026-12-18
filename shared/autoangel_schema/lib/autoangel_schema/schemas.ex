@@ -84,3 +84,31 @@ defmodule AutoangelSchema.EngineStatus do
     field(:version, :string)
   end
 end
+
+defmodule AutoangelSchema.GraphMeta do
+  @moduledoc "The data of a graph: title, notes, units and limits (the `graph_meta` table)."
+  use Ecto.Schema
+
+  @primary_key {:name, :string, autogenerate: false}
+  schema "graph_meta" do
+    field(:title, :string)
+    field(:notes, :string)
+    field(:units, :string)
+    field(:graph_type, :string)
+    field(:min_value, :float)
+    field(:max_value, :float)
+    field(:updated_at, :utc_datetime_usec)
+  end
+end
+
+defmodule AutoangelSchema.GraphEvent do
+  @moduledoc "One event of a graph, such as a value outside its limits (the `graph_events` table)."
+  use Ecto.Schema
+
+  @primary_key {:id, :id, autogenerate: false}
+  schema "graph_events" do
+    field(:name, :string)
+    field(:text, :string)
+    field(:ts, :utc_datetime_usec)
+  end
+end

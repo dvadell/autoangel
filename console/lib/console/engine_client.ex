@@ -16,6 +16,9 @@ defmodule Console.EngineClient do
   @doc "The Engine's description of a Series it holds."
   @callback detail(target :: map()) :: {:ok, map()} | {:error, String.t()}
 
+  @doc "Stores a graph's title and notes (`fields` holds the keys title and notes)."
+  @callback graph_update(name :: String.t(), fields :: map()) :: :ok | {:error, String.t()}
+
   @ui_actions %{"mute" => "mute", "this is normal" => "this was normal"}
 
   @doc "The configured implementation."
@@ -71,6 +74,18 @@ defmodule Console.EngineClient.HTTP do
 
   @impl true
   def detail(target), do: post_json("/api/v1/series/detail", Jason.encode!(target), "series")
+
+  @impl true
+  def graph_update(name, fields) do
+    body = Jason.encode!(Map.put(fields, "name", name))
+
+    case request(:post, "/api/v1/graph", body) do
+      {:ok, 202, _body} -> :ok
+      {:ok, status, body} -> {:error, reason(status, body)}
+      {:error, :not_configured} -> {:error, "the Engine address is not configured"}
+      {:error, _reason} -> {:error, "the Engine could not be reached"}
+    end
+  end
 
   defp post_json(path, body, field) do
     with {:ok, 200, resp} <- request(:post, path, body),

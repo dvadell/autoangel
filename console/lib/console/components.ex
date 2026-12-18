@@ -136,10 +136,14 @@ defmodule Console.Components do
             <span class="sidebar__brand-name">Autoangel</span>
           </a>
           <nav class="sidebar__nav" aria-label="Main">
-            <a href="/series" class="nav-item">
+            <a href="/graphs" class="nav-item">
               <span class="nav-item__icon">
                 <img src="/assets/angel/images/icon-home.svg" width="24" height="22" alt="" />
               </span>
+              <span class="nav-item__label">Graphs</span>
+            </a>
+            <a href="/series" class="nav-item">
+              <span class="nav-item__icon"></span>
               <span class="nav-item__label">Series</span>
             </a>
             <a href="/" class="nav-item">
@@ -205,6 +209,7 @@ defmodule Console.Components do
   attr(:from, :any, required: true)
   attr(:to, :any, required: true)
   attr(:label, :string, required: true)
+  attr(:version, :integer, default: 0)
 
   @width 800
   @height 240
@@ -216,8 +221,12 @@ defmodule Console.Components do
       |> assign(:data, chart_json(assigns.chart, assigns.to))
 
     ~H"""
+    <div id="chart-wrap">
+    <button type="button" id="fullscreen" onclick="document.getElementById('chart-wrap').requestFullscreen && document.getElementById('chart-wrap').requestFullscreen()">
+      fullscreen
+    </button>
     <div
-      id="chart"
+      id={if @version == 0, do: "chart", else: "chart-#{@version}"}
       phx-hook="Chart"
       phx-update="ignore"
       data-tier={@chart.tier}
@@ -240,6 +249,7 @@ defmodule Console.Components do
       <polygon :if={@geometry.band != ""} points={@geometry.band} fill="#cfe3f7" class="band" />
       <polyline points={@geometry.line} fill="none" stroke="#0b4c3f" stroke-width="1.5" />
     </svg>
+    </div>
     </div>
     <p class="key">
       <span style="display:inline-block;width:1.6em;height:0.8em;background:rgba(50,165,55,0.2);border:1px dashed #60815b;vertical-align:middle"></span>
@@ -477,6 +487,81 @@ defmodule Console.Components do
 
   def format_ms(ms) when is_integer(ms),
     do: ms |> DateTime.from_unix!(:millisecond) |> format_time()
+
+  @doc "A tiny line of the values, left to right (no axes, no text)."
+  attr(:values, :list, required: true)
+  attr(:width, :integer, default: 120)
+  attr(:height, :integer, default: 30)
+
+  def sparkline(assigns) do
+    assigns =
+      assign(assigns, :points, sparkline_points(assigns.values, assigns.width, assigns.height))
+
+    ~H"""
+    <svg
+      :if={@points != ""}
+      class="graph-row__preview"
+      width={@width}
+      height={@height}
+      viewBox={"0 0 #{@width} #{@height}"}
+      role="img"
+      aria-label="Last values"
+    >
+      <polyline points={@points} fill="none" stroke="#0b4c3f" stroke-width="1.5" />
+    </svg>
+    """
+  end
+
+  @doc false
+  def sparkline_points([], _width, _height), do: ""
+
+  def sparkline_points(values, width, height) do
+    {lo, hi} = Enum.min_max(values)
+    span = if hi == lo, do: 1.0, else: hi - lo
+    last = max(length(values) - 1, 1)
+    pad = 2
+
+    values
+    |> Enum.with_index()
+    |> Enum.map_join(" ", fn {v, i} ->
+      x = if length(values) == 1, do: width / 2, else: i / last * (width - 2 * pad) + pad
+      y = height - pad - (v - lo) / span * (height - 2 * pad)
+      "#{Float.round(x * 1.0, 1)},#{Float.round(y * 1.0, 1)}"
+    end)
+  end
+
+  @doc "The Angelweb status icon: ok, not_ok or no_data."
+  attr(:status, :atom, required: true)
+
+  def status_icon(assigns) do
+    ~H"""
+    <img
+      :if={@status == :ok}
+      src="/assets/angel/images/status-ok.svg"
+      width="30"
+      height="30"
+      alt="OK"
+    />
+    <img
+      :if={@status == :not_ok}
+      src="/assets/angel/images/status-error.svg"
+      width="30"
+      height="30"
+      alt="Not OK"
+    />
+    <img
+      :if={@status == :no_data}
+      src="/assets/angel/images/status-unknown.svg"
+      width="16"
+      height="26"
+      alt="No data"
+    />
+    """
+  end
+
+  @doc "The graph's own title when it has one, else the Series label."
+  def graph_title(%{title: title}, _series) when is_binary(title) and title != "", do: title
+  def graph_title(_meta, series), do: series_label(series)
 
   @doc "UTC time as `YYYY-MM-DD HH:MM:SS UTC`."
   def format_time(nil), do: "—"

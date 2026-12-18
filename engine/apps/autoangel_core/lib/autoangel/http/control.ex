@@ -61,6 +61,11 @@ defmodule Autoangel.HTTP.Control do
   defp route(%Plug.Conn{method: "POST", request_path: "/api/v1/series/detail"} = conn, opts),
     do: inspect_request(conn, opts, :detail)
 
+  # The title and notes of a graph, edited in the Console. They go to the
+  # Storage_Writer like any other graph data; no storage means nowhere to keep them.
+  defp route(%Plug.Conn{method: "POST", request_path: "/api/v1/graph"} = conn, opts),
+    do: graph_update(conn, opts)
+
   defp route(conn, _opts), do: send_resp(conn, 404, "not found")
 
   # Body: {"series": {"name": ..., "labels": {...}}} and, for evaluate,
@@ -170,6 +175,57 @@ defmodule Autoangel.HTTP.Control do
     Autoangel.Feedback.apply(server, action, target)
   catch
     :exit, _reason -> :unavailable
+  end
+
+  @max_name 200
+  @max_title 200
+  @max_notes 10_000
+
+  defp graph_update(conn, opts) do
+    with {:ok, body, conn} <- read_feedback_body(conn),
+         {:ok, %{} = request} <- decode(body),
+         {:ok, row} <- graph_row(request) do
+      store_graph_row(conn, opts, row)
+    else
+      {:too_large, conn} -> json(conn, 413, %{"error" => "body too large"})
+      {:invalid, field} -> json(conn, 400, invalid(field))
+      _ -> json(conn, 400, invalid("body"))
+    end
+  end
+
+  defp graph_row(request) do
+    with {:ok, name} <- text_field(request, "name", @max_name, :required),
+         {:ok, title} <- text_field(request, "title", @max_title, :optional),
+         {:ok, notes} <- text_field(request, "notes", @max_notes, :optional) do
+      if is_nil(title) and is_nil(notes),
+        do: {:invalid, "title"},
+        else:
+          {:ok, Map.reject(%{name: name, title: title, notes: notes}, fn {_k, v} -> is_nil(v) end)}
+    end
+  end
+
+  defp text_field(request, field, max, mode) do
+    case {Map.get(request, field), mode} do
+      {nil, :optional} ->
+        {:ok, nil}
+
+      {value, _} when is_binary(value) and byte_size(value) <= max ->
+        if mode == :required and String.trim(value) == "", do: {:invalid, field}, else: {:ok, value}
+
+      _ ->
+        {:invalid, field}
+    end
+  end
+
+  defp store_graph_row(conn, opts, row) do
+    writer = Keyword.get(opts, :storage_writer, Autoangel.Storage.Writer)
+
+    if is_pid(writer) or (is_atom(writer) and Process.whereis(writer)) do
+      GenServer.cast(writer, {:enqueue, :graph_meta, [row]})
+      json(conn, 202, %{"accepted" => true})
+    else
+      json(conn, 503, %{"error" => "no storage"})
+    end
   end
 
   defp read_feedback_body(conn) do

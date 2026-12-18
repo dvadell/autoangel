@@ -212,3 +212,31 @@ defmodule Console.TestValue do
     end
   end
 end
+
+defmodule Console.GraphStatus do
+  @moduledoc """
+  The status icon of a graph on `/graphs`, as Angelweb showed it: `:ok`, `:not_ok`
+  or `:no_data`. A Series with no recent value or one the Engine calls silent has
+  no data. An open anomaly, or a latest value outside the graph's min and max,
+  is not ok.
+  """
+
+  @type status :: :ok | :not_ok | :no_data
+
+  @spec status(%{series: map(), latest: number() | nil, meta: map() | nil}) :: status()
+  def status(%{latest: nil}), do: :no_data
+  def status(%{series: %{status: "silent"}}), do: :no_data
+  def status(%{series: %{status: "anomalous"}}), do: :not_ok
+
+  def status(%{latest: latest, meta: meta}) do
+    if outside?(latest, meta), do: :not_ok, else: :ok
+  end
+
+  defp outside?(_latest, nil), do: false
+
+  defp outside?(latest, meta) do
+    below = is_number(meta[:min_value]) and latest < meta[:min_value]
+    above = is_number(meta[:max_value]) and latest > meta[:max_value]
+    below or above
+  end
+end

@@ -39,6 +39,8 @@ defmodule Console.Router do
 
     live_session :console, on_mount: [{Console.Auth, :require_auth}, Console.Live.EngineStatus] do
       live("/", AnomalyListLive)
+      live("/graphs", GraphsLive.Index)
+      live("/graphs/:name", GraphsLive.Show)
       live("/series", SeriesLive.Index)
       live("/series/:id", SeriesLive.Show)
       live("/anomalies/:id", AnomalyLive.Show)

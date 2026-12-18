@@ -27,6 +27,17 @@ defmodule Console.Data do
   @doc "The oldest and newest stored raw samples of a Series (`%{ts, value}` or nil each)."
   @callback sample_edges(series :: map()) :: result(%{first: map() | nil, last: map() | nil})
 
+  @doc """
+  What `/graphs` shows for each Series matching `search`: the Series, its last 30
+  stored values in time order (`spark`, within the last 7 days), the newest of
+  them (`latest`, nil when there is none) and the graph's stored data (`meta`).
+  """
+  @callback graphs(search :: String.t()) :: result([map()])
+
+  @doc "The stored data and the newest events (at most `limit`) of the graph named `name`."
+  @callback graph_info(name :: String.t(), limit :: pos_integer()) ::
+              result(%{meta: map() | nil, events: [map()]})
+
   @doc "The configured implementation."
   @spec impl() :: module()
   def impl, do: Application.get_env(:autoangel_console, :data, Console.Data.Repo)
@@ -68,6 +79,76 @@ defmodule Console.Data.Repo do
   @impl true
   def list_series(search) do
     safely(fn -> Repo.all(Query.series(bounds(DateTime.utc_now(), DateTime.utc_now()), search)) end)
+  end
+
+  @spark_points 30
+  @spark_days 7
+
+  @spark_sql """
+  SELECT series_id, array_agg(value ORDER BY ts)
+  FROM (
+    SELECT series_id, ts, value,
+           row_number() OVER (PARTITION BY series_id ORDER BY ts DESC) AS rn
+    FROM samples
+    WHERE series_id = ANY($1::uuid[]) AND ts > $2
+  ) recent
+  WHERE rn <= $3
+  GROUP BY series_id
+  """
+
+  @impl true
+  def graphs(search) do
+    safely(fn ->
+      now = DateTime.utc_now()
+      series = Repo.all(Query.series(bounds(now, now), search))
+      sparks = sparks(series, now)
+      metas = metas(series, now)
+
+      Enum.map(series, fn s ->
+        spark = Map.get(sparks, s.id, [])
+        %{series: s, spark: spark, latest: List.last(spark), meta: Map.get(metas, s.name)}
+      end)
+    end)
+  end
+
+  defp sparks([], _now), do: %{}
+
+  defp sparks(series, now) do
+    ids = Enum.map(series, &Ecto.UUID.dump!(&1.id))
+    since = DateTime.add(now, -@spark_days * 86_400, :second)
+    %{rows: rows} = Repo.query!(@spark_sql, [ids, since, @spark_points])
+    Map.new(rows, fn [id, values] -> {Ecto.UUID.load!(id), values} end)
+  end
+
+  defp metas([], _now), do: %{}
+
+  defp metas(series, now) do
+    names = series |> Enum.map(& &1.name) |> Enum.uniq()
+
+    Query.graph_meta(names, bounds(now, now))
+    |> Repo.all()
+    |> Map.new(
+      &{&1.name, Map.take(&1, [:title, :notes, :units, :graph_type, :min_value, :max_value])}
+    )
+  end
+
+  @impl true
+  def graph_info(name, limit) do
+    safely(fn ->
+      now = DateTime.utc_now()
+      b = bounds(now, now)
+
+      meta =
+        case Repo.all(Query.graph_meta([name], b)) do
+          [m | _] -> Map.take(m, [:title, :notes, :units, :graph_type, :min_value, :max_value])
+          [] -> nil
+        end
+
+      events =
+        name |> Query.graph_events(limit, b) |> Repo.all() |> Enum.map(&Map.take(&1, [:text, :ts]))
+
+      %{meta: meta, events: events}
+    end)
   end
 
   @impl true

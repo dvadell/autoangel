@@ -49,6 +49,24 @@ defmodule Console.Test.FakeData do
 
   @impl true
   def sample_edges(_series), do: answer(fn -> get(:edges, %{first: nil, last: nil}) end)
+
+  @impl true
+  def graphs(term),
+    do:
+      answer(fn ->
+        get(:graphs, [])
+        |> Enum.filter(&Console.SeriesSearch.matches?(&1.series, term))
+      end)
+
+  @impl true
+  def graph_info(name, limit),
+    do:
+      answer(fn ->
+        info = get(:graph_info, %{})
+
+        %{meta: info[:meta], events: info |> Map.get(:events, []) |> Enum.take(limit)}
+        |> Map.put(:name, name)
+      end)
 end
 
 defmodule Console.Test.FakeEngine do
@@ -73,6 +91,12 @@ defmodule Console.Test.FakeEngine do
   def evaluate(target, value, timestamp) do
     if pid = get(:test_pid, nil), do: send(pid, {:evaluate, target, value, timestamp})
     get(:evaluate_result, {:error, "not set"})
+  end
+
+  @impl true
+  def graph_update(name, fields) do
+    if pid = get(:test_pid, nil), do: send(pid, {:graph_update, name, fields})
+    get(:graph_update_result, :ok)
   end
 
   @impl true
