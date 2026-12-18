@@ -1,0 +1,159 @@
+/* The Console's own rules, on top of graphs.css (the Angelweb look).
+   No outside requests: the fonts in graphs.css fall back to the system fonts. */
+
+body.graphs-page {
+  --page-pad-y: 32px;
+  --page-pad-x: 40px;
+  margin: 0;
+  gap: 24px;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+/* "Autoangel" is longer than "Angel": keep it inside the sidebar. */
+.graphs-page .sidebar {
+  width: 228px;
+  box-sizing: border-box;
+  max-height: none;
+  position: sticky;
+  top: var(--page-pad-y);
+  align-self: flex-start;
+}
+
+.graphs-page .sidebar__brand-name {
+  font-size: 22px;
+}
+
+.graphs-page .nav-item {
+  width: auto;
+}
+
+.graphs-page .nav-item:hover {
+  background: var(--light-green);
+}
+
+.graphs-page__main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.console-card {
+  gap: 20px;
+}
+
+.console-card h1,
+.console-card h2 {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.console-card h1 {
+  font-size: 28px;
+}
+
+.console-card h2 {
+  font-size: 20px;
+}
+
+.console-card a {
+  color: var(--dark-green);
+}
+
+.console-card table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.console-card table:not(.u-legend) th {
+  background: var(--light-green);
+  text-align: left;
+}
+
+.console-card table:not(.u-legend) th,
+.console-card table:not(.u-legend) td {
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--stroke-green);
+  vertical-align: top;
+}
+
+.console-card button {
+  font: inherit;
+  padding: 6px 14px;
+  border: 1px solid var(--stroke-green);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  color: var(--title-color);
+  cursor: pointer;
+}
+
+.console-card button:hover:not([disabled]) {
+  background: var(--light-green);
+}
+
+.console-card input,
+.console-card select {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--stroke-green);
+  border-radius: var(--radius-input);
+}
+
+button[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.banner {
+  background: #fff3cd;
+  color: #5c4400;
+  border: 1px solid #c9a227;
+  border-radius: var(--radius-input);
+  padding: 8px 16px;
+}
+
+.error {
+  background: #fde2e1;
+  color: #6b0f0b;
+  border: 1px solid #c0392b;
+  border-radius: var(--radius-input);
+  padding: 8px;
+}
+
+.notice {
+  background: var(--light-green);
+  color: var(--dark-green);
+  border: 1px solid var(--strong-green);
+  border-radius: var(--radius-input);
+  padding: 8px;
+}
+
+.weak {
+  font-style: italic;
+  color: var(--inactive-text);
+}
+
+.console-card svg {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--stroke-green);
+  border-radius: var(--radius-input);
+  background: #fafaf6;
+}
+
+@media (max-width: 800px) {
+  body.graphs-page {
+    --page-pad-x: 12px;
+    --page-pad-y: 12px;
+  }
+
+  .graphs-page__body {
+    flex-direction: column;
+  }
+
+  .graphs-page .sidebar {
+    position: static;
+    width: auto;
+  }
+}

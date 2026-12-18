@@ -87,6 +87,13 @@ defmodule Console.Endpoint do
     only: ~w(phoenix_live_view.min.js)
   )
 
+  # The Angelweb look (graphs.css from dvadell/angelweb) and the Console's own rules.
+  plug(Plug.Static,
+    at: "/assets/angel",
+    from: {:autoangel_console, "priv/static/angel"},
+    only: ~w(graphs.css console.css images)
+  )
+
   # uPlot charting library, vendored (the Console makes no outside requests).
   plug(Plug.Static,
     at: "/assets/uplot",

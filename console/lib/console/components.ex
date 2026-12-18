@@ -11,20 +11,8 @@ defmodule Console.Layouts do
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="csrf-token" content={Phoenix.Controller.get_csrf_token()} />
         <title>Autoangel Console</title>
-        <style>
-          body { font-family: system-ui, sans-serif; margin: 0; color: #1a1a1a; background: #fff; }
-          header, main { padding: 0.75rem 1.5rem; }
-          header { border-bottom: 1px solid #ccc; display: flex; gap: 1.5rem; align-items: center; }
-          a { color: #0b4f9c; }
-          table { border-collapse: collapse; width: 100%; }
-          th, td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid #ddd; vertical-align: top; }
-          .banner { background: #fff3cd; color: #5c4400; border: 1px solid #c9a227; padding: 0.5rem 1.5rem; }
-          .error { background: #fde2e1; color: #6b0f0b; border: 1px solid #c0392b; padding: 0.5rem; }
-          .notice { background: #e2f0e3; color: #134d1a; border: 1px solid #2e7d32; padding: 0.5rem; }
-          .weak { font-style: italic; color: #555; }
-          button[disabled] { opacity: 0.5; cursor: not-allowed; }
-          svg { max-width: 100%; height: auto; border: 1px solid #ddd; background: #fafafa; }
-        </style>
+        <link rel="stylesheet" href="/assets/angel/graphs.css" />
+        <link rel="stylesheet" href="/assets/angel/console.css" />
         <link rel="stylesheet" href="/assets/uplot/uPlot.min.css" />
         <script defer src="/assets/uplot/uPlot.iife.min.js"></script>
         <script defer src="/assets/phoenix/phoenix.min.js"></script>
@@ -52,12 +40,12 @@ defmodule Console.Layouts do
                 series: [
                   {label: "Time (UTC)", value: (u, v) => v == null ? "-" :
                      new Date(v * 1000).toISOString().replace("T", " ").slice(0, 19)},
-                  {label: "Value", stroke: "#0b4f9c", width: 1.5, value: (u, v) => fmt(v),
+                  {label: "Value", stroke: "#0b4c3f", width: 1.5, value: (u, v) => fmt(v),
                    points: {show: d.ts.length < 400, size: 5}},
-                  {label: "Normal low", stroke: "#7fa8d4", dash: [4, 4], width: 1, value: (u, v) => fmt(v)},
-                  {label: "Normal high", stroke: "#7fa8d4", dash: [4, 4], width: 1, value: (u, v) => fmt(v)},
+                  {label: "Normal low", stroke: "#60815b", dash: [4, 4], width: 1, value: (u, v) => fmt(v)},
+                  {label: "Normal high", stroke: "#60815b", dash: [4, 4], width: 1, value: (u, v) => fmt(v)},
                 ],
-                bands: [{series: [3, 2], fill: "rgba(11,79,156,0.12)"}],
+                bands: [{series: [3, 2], fill: "rgba(50,165,55,0.18)"}],
                 hooks: {
                 ready: [(u) => u.over.appendChild(tip)],
                 setCursor: [(u) => {
@@ -86,7 +74,7 @@ defmodule Console.Layouts do
                   }
                   const i = d.upper.findIndex((v) => v != null);
                   if (i >= 0) {
-                    ctx.fillStyle = "#0b4f9c";
+                    ctx.fillStyle = "#0b4c3f";
                     ctx.fillText("Normal range", u.valToPos(u.data[0][i], "x", true) + 3 * r,
                       u.valToPos(d.upper[i], "y", true) - 4 * r);
                   }
@@ -123,7 +111,7 @@ defmodule Console.Layouts do
           });
         </script>
       </head>
-      <body>
+      <body class="graphs-page">
         {@inner_content}
       </body>
     </html>
@@ -140,21 +128,41 @@ defmodule Console.Components do
 
   def page(assigns) do
     ~H"""
-    <header>
-      <strong>Autoangel Console</strong>
-      <nav aria-label="Main">
-        <a href="/">Anomalies</a> · <a href="/series">Series</a>
-      </nav>
-    </header>
-    <div :if={@status.not_reporting} class="banner" role="status" id="engine-banner">
-      Engine not reporting.
-      <span :if={@status.heartbeat}>Last Heartbeat: {format_time(@status.heartbeat)}.</span>
-      <span :if={!@status.heartbeat}>No Heartbeat recorded.</span>
-      Stored data is still shown.
+    <div class="graphs-page__body">
+      <aside class="sidebar">
+        <div class="sidebar__top">
+          <a href="/" class="sidebar__brand">
+            <span class="sidebar__badge" aria-hidden="true">A</span>
+            <span class="sidebar__brand-name">Autoangel</span>
+          </a>
+          <nav class="sidebar__nav" aria-label="Main">
+            <a href="/series" class="nav-item">
+              <span class="nav-item__icon">
+                <img src="/assets/angel/images/icon-home.svg" width="24" height="22" alt="" />
+              </span>
+              <span class="nav-item__label">Series</span>
+            </a>
+            <a href="/" class="nav-item">
+              <span class="nav-item__icon">
+                <img src="/assets/angel/images/icon-last-events.svg" width="24" height="24" alt="" />
+              </span>
+              <span class="nav-item__label nav-item__label--lg">Anomalies</span>
+            </a>
+          </nav>
+        </div>
+      </aside>
+      <main class="graphs-page__main">
+        <div :if={@status.not_reporting} class="banner" role="status" id="engine-banner">
+          Engine not reporting.
+          <span :if={@status.heartbeat}>Last Heartbeat: {format_time(@status.heartbeat)}.</span>
+          <span :if={!@status.heartbeat}>No Heartbeat recorded.</span>
+          Stored data is still shown.
+        </div>
+        <section class="graphs-card console-card">
+          {render_slot(@inner_block)}
+        </section>
+      </main>
     </div>
-    <main>
-      {render_slot(@inner_block)}
-    </main>
     """
   end
 
@@ -230,17 +238,17 @@ defmodule Console.Components do
         class="marker"
       />
       <polygon :if={@geometry.band != ""} points={@geometry.band} fill="#cfe3f7" class="band" />
-      <polyline points={@geometry.line} fill="none" stroke="#0b4f9c" stroke-width="1.5" />
+      <polyline points={@geometry.line} fill="none" stroke="#0b4c3f" stroke-width="1.5" />
     </svg>
     </div>
     <p class="key">
-      <span style="display:inline-block;width:1.6em;height:0.8em;background:rgba(11,79,156,0.2);border:1px dashed #7fa8d4;vertical-align:middle"></span>
+      <span style="display:inline-block;width:1.6em;height:0.8em;background:rgba(50,165,55,0.2);border:1px dashed #60815b;vertical-align:middle"></span>
       Normal range
       &nbsp;
       <span style="display:inline-block;width:1.6em;height:0.8em;background:rgba(220,60,50,0.3);vertical-align:middle"></span>
       Anomaly
       &nbsp;
-      <span style="display:inline-block;width:1.6em;border-top:2px solid #0b4f9c;vertical-align:middle"></span>
+      <span style="display:inline-block;width:1.6em;border-top:2px solid #0b4c3f;vertical-align:middle"></span>
       Value
     </p>
     <p>Hover the chart for exact times and values. Drag to zoom, double-click to reset.</p>
