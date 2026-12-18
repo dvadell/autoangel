@@ -96,8 +96,9 @@ defmodule Autoangel.Ingest do
       )
 
     with {:ok, body, conn} <- read_body_limited(conn, max_size),
-         {:ok, sample} <- LegacyMetric.parse(body),
+         {:ok, sample, meta} <- LegacyMetric.parse(body),
          {:ok, result} <- process_samples([sample], opts) do
+      if result.accepted > 0, do: enqueue_graph_meta(meta, opts)
       send_legacy_reply(conn, result)
     else
       {:error, :too_large, conn} -> send_resp(conn, 413, "request body too large")
@@ -250,6 +251,17 @@ defmodule Autoangel.Ingest do
         _ -> :ok
       end
     end)
+  end
+
+  # The graph's own data (units, limits, type) goes to the Storage_Writer as a
+  # `:graph_meta` row. A post with none of it has nothing to store.
+  defp enqueue_graph_meta(meta, _opts) when map_size(meta) <= 1, do: :ok
+
+  defp enqueue_graph_meta(meta, opts) do
+    case Keyword.get(opts, :storage_writer) do
+      nil -> :ok
+      writer -> GenServer.cast(writer, {:enqueue, :graph_meta, [meta]})
+    end
   end
 
   defp enqueue_storage(samples, opts) do

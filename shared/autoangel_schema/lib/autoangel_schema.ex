@@ -7,14 +7,14 @@ defmodule AutoangelSchema do
   it does not list in `supported_versions/0`.
   """
 
-  @schema_version 3
-  @supported_versions [3]
+  @schema_version 4
+  @supported_versions [4]
 
   @doc "The Schema_Version this library describes."
-  @spec version() :: 3
+  @spec version() :: 4
   def version, do: @schema_version
 
   @doc "Every Schema_Version a Console built with this library can read."
-  @spec supported_versions() :: [3, ...]
+  @spec supported_versions() :: [4, ...]
   def supported_versions, do: @supported_versions
 end

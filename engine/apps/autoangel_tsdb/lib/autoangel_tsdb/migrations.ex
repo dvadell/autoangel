@@ -5,14 +5,14 @@ defmodule AutoangelTsdb.Migrations do
   # Console also reads. `@migration_versions` lists every `apply_one/3` clause;
   # `mix autoangel.schema_version_check` fails when the two disagree.
   @schema_version AutoangelSchema.version()
-  @migration_versions [1, 2, 3]
+  @migration_versions [1, 2, 3, 4]
 
   @doc "The schema contract version supported by this backend (from `AutoangelSchema`)."
-  @spec version() :: 3
+  @spec version() :: 4
   def version, do: @schema_version
 
   @doc "The version of the newest migration this module can apply."
-  @spec newest_migration() :: 3
+  @spec newest_migration() :: 4
   def newest_migration, do: Enum.max(@migration_versions)
 
   @doc "`:ok` when the declared Schema_Version equals the newest migration."
@@ -124,6 +124,43 @@ defmodule AutoangelTsdb.Migrations do
       end
     end)
     |> transaction_result()
+  end
+
+  # Version 4 adds the data of graphs (title, notes, units, limits) and graph
+  # events, for Angelweb-style probes and pages.
+  defp apply_one(conn, 4, opts) do
+    Postgrex.transaction(conn, fn tx ->
+      with :ok <- query_ok(tx, graphs_v4_sql(), opts),
+           :ok <- query_ok(tx, insert_version_sql(4), opts) do
+        :ok
+      else
+        {:error, reason} -> Postgrex.rollback(tx, reason)
+      end
+    end)
+    |> transaction_result()
+  end
+
+  defp graphs_v4_sql do
+    """
+    CREATE TABLE IF NOT EXISTS graph_meta (
+      name text PRIMARY KEY,
+      title text NOT NULL DEFAULT '',
+      notes text NOT NULL DEFAULT '',
+      units text,
+      graph_type text,
+      min_value double precision,
+      max_value double precision,
+      inserted_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS graph_events (
+      id bigserial PRIMARY KEY,
+      name text NOT NULL,
+      text text NOT NULL,
+      ts timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS graph_events_name_ts_idx ON graph_events (name, ts DESC)
+    """
   end
 
   defp query_ok(conn, sql, opts) do

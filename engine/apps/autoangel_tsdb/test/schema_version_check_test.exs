@@ -14,7 +14,7 @@ defmodule AutoangelTsdb.SchemaVersionCheckTest do
   end
 
   test "a mismatch reports both values" do
-    assert {:error, %{declared: 4, newest_migration: 3}} = Migrations.check_version(4, 3)
+    assert {:error, %{declared: 5, newest_migration: 4}} = Migrations.check_version(5, 4)
   end
 
   test "the mix task passes on the current tree" do

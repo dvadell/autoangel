@@ -67,6 +67,78 @@ defmodule AutoangelTsdb do
   def write_bands(handle, rows),
     do: with_conn(handle, fn conn -> conn |> write_band_rows(rows) |> outcome() end)
 
+  # Keeps what is already stored for a key that is absent or nil, and skips the
+  # write when nothing changes, so a probe that repeats its units and limits on
+  # every post costs no row update.
+  @graph_meta_sql """
+  INSERT INTO graph_meta AS g (name, title, notes, units, graph_type, min_value, max_value)
+  VALUES ($1, COALESCE($2, ''), COALESCE($3, ''), $4, $5, $6, $7)
+  ON CONFLICT (name) DO UPDATE SET
+    title = COALESCE($2, g.title),
+    notes = COALESCE($3, g.notes),
+    units = COALESCE($4, g.units),
+    graph_type = COALESCE($5, g.graph_type),
+    min_value = COALESCE($6, g.min_value),
+    max_value = COALESCE($7, g.max_value),
+    updated_at = now()
+  WHERE (g.title, g.notes, g.units, g.graph_type, g.min_value, g.max_value)
+        IS DISTINCT FROM
+        (COALESCE($2, g.title), COALESCE($3, g.notes), COALESCE($4, g.units),
+         COALESCE($5, g.graph_type), COALESCE($6, g.min_value), COALESCE($7, g.max_value))
+  """
+
+  @impl true
+  def write_graph_meta(handle, rows) do
+    with_conn(handle, fn conn ->
+      rows |> merge_meta_rows() |> write_each(conn, @graph_meta_sql, &meta_params/1)
+    end)
+  end
+
+  defp meta_params(row) do
+    [
+      row.name,
+      row[:title],
+      row[:notes],
+      row[:units],
+      row[:graph_type],
+      row[:min_value],
+      row[:max_value]
+    ]
+  end
+
+  # Runs one statement per row and stops at the first error.
+  defp write_each(rows, conn, sql, params_fun) do
+    Enum.reduce_while(rows, :ok, fn row, :ok ->
+      case Postgrex.query(conn, sql, params_fun.(row)) do
+        {:ok, _} -> {:cont, :ok}
+        {:error, reason} -> {:halt, outcome({:error, reason})}
+      end
+    end)
+  end
+
+  # One row per name, the later keys winning, in order of first appearance.
+  defp merge_meta_rows(rows) do
+    rows
+    |> Enum.reduce({[], %{}}, fn row, {order, by_name} ->
+      order = if Map.has_key?(by_name, row.name), do: order, else: [row.name | order]
+      {order, Map.update(by_name, row.name, row, &Map.merge(&1, drop_nil(row)))}
+    end)
+    |> then(fn {order, by_name} ->
+      order |> Enum.reverse() |> Enum.map(&Map.fetch!(by_name, &1))
+    end)
+  end
+
+  defp drop_nil(map), do: map |> Enum.reject(fn {_key, value} -> is_nil(value) end) |> Map.new()
+
+  @impl true
+  def write_graph_events(handle, rows) do
+    sql = "INSERT INTO graph_events (name, text, ts) VALUES ($1, $2, $3)"
+
+    with_conn(handle, fn conn ->
+      write_each(rows, conn, sql, &[&1.name, &1.text, timestamp(&1.ts_ms)])
+    end)
+  end
+
   @impl true
   def write_heartbeat(handle, ts_ms, version) do
     with_conn(handle, fn conn ->

@@ -268,7 +268,22 @@ defmodule Autoangel.Storage.Writer do
   defp write_other(backend, handle, :series, items), do: backend.write_series(handle, items)
   defp write_other(backend, handle, :band, items), do: backend.write_bands(handle, items)
   defp write_other(backend, handle, :anomaly, items), do: backend.write_anomalies(handle, items)
+
+  defp write_other(backend, handle, :graph_meta, items),
+    do: optional_write(backend, :write_graph_meta, handle, items)
+
+  defp write_other(backend, handle, :graph_event, items),
+    do: optional_write(backend, :write_graph_events, handle, items)
+
   defp write_other(_backend, _handle, kind, _items), do: {:permanent, {:unknown_kind, kind}}
+
+  # A backend without the graph callbacks has nowhere to keep them: the rows are
+  # dropped as written, never retried.
+  defp optional_write(backend, function, handle, items) do
+    if function_exported?(backend, function, 2),
+      do: apply(backend, function, [handle, items]),
+      else: :ok
+  end
 
   defp finish_batch(state, result, batch, queue, size, uuid) do
     finish_batch(state, result, batch, queue, size, uuid, true)

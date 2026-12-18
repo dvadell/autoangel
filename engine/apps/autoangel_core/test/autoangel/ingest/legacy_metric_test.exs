@@ -16,7 +16,7 @@ defmodule Autoangel.Ingest.LegacyMetricTest do
     test "Angelweb's README example becomes a gauge Sample" do
       body = ~s({"short_name":"example_metric","graph_value":43,"reporter":"dummy_reporter"})
 
-      assert {:ok, %Sample{} = sample} = LegacyMetric.parse(body)
+      assert {:ok, %Sample{} = sample, %{name: "example_metric"}} = LegacyMetric.parse(body)
       assert sample.name == "example_metric"
       assert sample.value == 43.0
       assert sample.labels == %{"reporter" => "dummy_reporter"}
@@ -25,40 +25,56 @@ defmodule Autoangel.Ingest.LegacyMetricTest do
     end
 
     test "type c is a counter, type g and no type are gauges" do
-      assert {:ok, %Sample{type_hint: :counter}} =
+      assert {:ok, %Sample{type_hint: :counter}, _meta} =
                LegacyMetric.parse(~s({"short_name":"m","graph_value":1,"type":"c"}))
 
-      assert {:ok, %Sample{type_hint: :gauge}} =
+      assert {:ok, %Sample{type_hint: :gauge}, _meta} =
                LegacyMetric.parse(~s({"short_name":"m","graph_value":1,"type":"g"}))
 
-      assert {:ok, %Sample{type_hint: :gauge}} =
+      assert {:ok, %Sample{type_hint: :gauge}, _meta} =
                LegacyMetric.parse(~s({"short_name":"m","graph_value":1}))
     end
 
     test "decimals and numeric strings are accepted" do
-      assert {:ok, %Sample{value: 4.5}} =
+      assert {:ok, %Sample{value: 4.5}, _meta} =
                LegacyMetric.parse(~s({"short_name":"m","graph_value":4.5}))
 
-      assert {:ok, %Sample{value: 7.0}} =
+      assert {:ok, %Sample{value: 7.0}, _meta} =
                LegacyMetric.parse(~s({"short_name":"m","graph_value":"7"}))
 
-      assert {:ok, %Sample{value: 7.25}} =
+      assert {:ok, %Sample{value: 7.25}, _meta} =
                LegacyMetric.parse(~s({"short_name":"m","graph_value":"7.25"}))
     end
 
     test "a name Autoangel cannot hold is made safe" do
-      assert {:ok, %Sample{name: "backup_time_s"}} =
+      assert {:ok, %Sample{name: "backuptimes"}, _meta} =
                LegacyMetric.parse(~s({"short_name":"backup time-s","graph_value":1}))
 
-      assert {:ok, %Sample{name: "_9lives"}} =
+      assert {:ok, %Sample{name: "_9lives"}, _meta} =
                LegacyMetric.parse(~s({"short_name":"9lives","graph_value":1}))
     end
 
-    test "fields Angelweb ignored or stored elsewhere are accepted" do
+    test "the graph's own data comes back as meta, only what was given" do
       body =
-        ~s({"short_name":"m","graph_value":1,"units":"s","message":"hi","min_value":0,"max_value":9,"graph_type":"time"})
+        ~s({"short_name":"m","graph_value":1,"units":"s","message":"hi","min_value":0,"max_value":"9.5","graph_type":"time"})
 
-      assert {:ok, %Sample{labels: %{}}} = LegacyMetric.parse(body)
+      assert {:ok, %Sample{labels: %{}}, meta} = LegacyMetric.parse(body)
+      assert meta == %{name: "m", units: "s", graph_type: "time", min_value: 0.0, max_value: 9.5}
+
+      assert {:ok, _sample, %{name: "m"} = bare} =
+               LegacyMetric.parse(~s({"short_name":"m","graph_value":1}))
+
+      assert map_size(bare) == 1
+    end
+
+    test "a limit that is not a number is refused" do
+      assert {:error, %{"min_value" => ["is invalid"]}} =
+               LegacyMetric.parse(~s({"short_name":"m","graph_value":1,"min_value":"low"}))
+    end
+
+    test "a name with nothing left after cleaning is invalid" do
+      assert {:error, %{"short_name" => ["is invalid"]}} =
+               LegacyMetric.parse(~s({"short_name":"-- !!","graph_value":1}))
     end
 
     test "errors use Angelweb's field names and words" do
@@ -123,6 +139,20 @@ defmodule Autoangel.Ingest.LegacyMetricTest do
       assert conn.status == 201
       assert JSON.decode!(conn.resp_body) == %{"message" => "Data sent to TimescaleDB"}
       assert_receive {:"$gen_cast", {:samples, [%Sample{name: "example_metric", value: 43.0}]}}
+    end
+
+    test "units and limits go to the Storage_Writer as graph data" do
+      body = ~s({"short_name":"q","graph_value":1,"units":"ms","min_value":0,"max_value":5})
+      assert post_metric(body, pipeline(true)).status == 201
+
+      assert_receive {:"$gen_cast",
+                      {:enqueue, :graph_meta,
+                       [%{name: "q", units: "ms", min_value: +0.0, max_value: 5.0}]}}
+    end
+
+    test "a post with no graph data sends none" do
+      assert post_metric(~s({"short_name":"q","graph_value":1}), pipeline(true)).status == 201
+      refute_receive {:"$gen_cast", {:enqueue, :graph_meta, _}}
     end
 
     test "a counter post reaches the Workers as a counter" do

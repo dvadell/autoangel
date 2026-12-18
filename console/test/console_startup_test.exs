@@ -23,7 +23,7 @@ defmodule Console.StartupTest do
   end
 
   test "passes on a supported version" do
-    assert :ok = StartupChecks.run("ecto://db", db([[3]]))
+    assert :ok = StartupChecks.run("ecto://db", db([[4]]))
   end
 
   test "database not configured" do

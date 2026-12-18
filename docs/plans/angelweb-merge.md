@@ -58,10 +58,10 @@ PR1 and PR6 are independent and branch from trunk. PRs that change what the user
 
 - [ ] Depends on: PR1
 - [ ] Files: `autoangel_tsdb` migration, new `Autoangel.Graphs` module, Control API routes
-- [ ] Change: tables `graph_meta` (name, title, notes, units, min, max, graph_type) and `graph_events` (name, text, at). Create or update from the PR1 payload, as Angelweb does. Add read and edit calls on the Control API. Grant read on both tables to the read-only role.
-- [ ] Result you see: posting with `units` and `min_value` stores them. Edits through the Control API stick.
-- [ ] Unit: create, update, and "payload without limits keeps old limits" (check against Angelweb's `create_or_update_graph`).
-- [ ] Live: post, edit via Control API, restart Engine, read back.
+- [ ] Change: tables `graph_meta` (name, title, notes, units, min, max, graph_type) and `graph_events` (name, text, at). Create or update from the PR1 payload, as Angelweb does. Grant read on both tables to the read-only role (re-run `docs/readonly-role.sql` after the migration). The Control API edit call moves to PR5, where the edit form needs it.
+- [ ] Result you see: posting with `units` and `min_value` stores them. Rows stay put when a later post omits a key.
+- [ ] Unit: create, update, partial update keeps old values, a repeat write changes nothing.
+- [ ] Live: post with units and limits, read the row back from the database.
 - [ ] Perf: ingest rate with metadata writes versus PR1. Fail if more than 10 percent lower. Writes must not run per sample when nothing changed.
 
 ## PR3. Range check writes events

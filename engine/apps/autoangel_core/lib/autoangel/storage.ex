@@ -30,7 +30,20 @@ defmodule Autoangel.Storage do
   @callback read_anomaly_events(handle(), from_ms :: integer(), to_ms :: integer()) ::
               {:ok, [{term(), integer()}]} | {:retryable, term()} | {:permanent, term()}
 
-  @optional_callbacks write_heartbeat: 3, prune_heartbeats: 2, read_anomaly_events: 3
+  @doc """
+  Upserts the data of graphs (rows `%{name: ..., title:, notes:, units:, graph_type:,
+  min_value:, max_value:}`). A key that is absent or nil keeps the stored value.
+  """
+  @callback write_graph_meta(handle(), [map()]) :: outcome()
+
+  @doc "Inserts graph events (rows `%{name: ..., text: ..., ts_ms: ...}`)."
+  @callback write_graph_events(handle(), [map()]) :: outcome()
+
+  @optional_callbacks write_heartbeat: 3,
+                      prune_heartbeats: 2,
+                      read_anomaly_events: 3,
+                      write_graph_meta: 2,
+                      write_graph_events: 2
 
   @callbacks [
     {:init, 1},
