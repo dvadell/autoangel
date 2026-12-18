@@ -73,11 +73,13 @@ curl -X POST "http://127.0.0.1:9400/api/v1/metric" -H "Content-Type: application
   -d '{"short_name": "example_metric", "graph_value": 43, "reporter": "dummy_reporter"}'
 ```
 
-- `short_name` (required) is the Series name. Characters outside `a-z A-Z 0-9 _ :` become `_`.
+- `short_name` (required) is the Series name. As in Angelweb, characters outside `a-z A-Z 0-9 _` are dropped.
 - `graph_value` (required) is a number. Decimals are fine (Angelweb took whole numbers only).
 - `type` is `g` (gauge, the default) or `c` (counter, scored by its rate).
-- `reporter` becomes the label `reporter`. `units`, `message`, `min_value`, `max_value` and
-  `graph_type` are accepted and not used yet.
+- `reporter` becomes the label `reporter`. `units`, `min_value`, `max_value` and
+  `graph_type` are stored in the table `graph_meta` (a later post that leaves one out keeps
+  the stored value). `message` is ignored. Run `docs/readonly-role.sql` again after the
+  Engine migrates to schema 4, so the Console can read the new tables.
 - Replies: `201 {"message":"Data sent to TimescaleDB"}`, or `400 {"error":{"<field>":["<why>"]}}`.
 - Angelweb needed no login. Here the token is required unless you set
   `AUTOANGEL_LEGACY_METRIC_ANONYMOUS=true`. The switch opens this one route only.
