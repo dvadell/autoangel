@@ -28,6 +28,7 @@ defmodule Autoangel.Ingest do
   alias Autoangel.Exposition
   alias Autoangel.Exposition.Sample
   alias Autoangel.Ingest.JsonSample
+  alias Autoangel.Ingest.LegacyMetric
   alias Autoangel.{Ingest.Metrics, SeriesRegistry, Workers}
   @default_max_body_size 10 * 1024 * 1024
 
@@ -79,6 +80,30 @@ defmodule Autoangel.Ingest do
       {:error, :too_large, conn} -> send_resp(conn, 413, "request body too large")
       {:error, :overloaded} -> send_resp(conn, 503, "engine overloaded")
       {:error, reason} -> send_error(conn, reason)
+    end
+  end
+
+  # The Angelweb probe format. Same replies as Angelweb: 201 with a message, or
+  # 400 with the failing fields. See `Autoangel.Ingest.LegacyMetric`.
+  def call(%Plug.Conn{method: "POST", request_path: "/api/v1/metric"} = conn, opts) do
+    config = Keyword.get(opts, :config, Application.get_env(:autoangel_core, :config, %{}))
+
+    max_size =
+      Keyword.get(
+        opts,
+        :max_body_size,
+        get_in(config, [:ingest, :max_body_size]) || @default_max_body_size
+      )
+
+    with {:ok, body, conn} <- read_body_limited(conn, max_size),
+         {:ok, sample} <- LegacyMetric.parse(body),
+         {:ok, result} <- process_samples([sample], opts) do
+      send_legacy_reply(conn, result)
+    else
+      {:error, :too_large, conn} -> send_resp(conn, 413, "request body too large")
+      {:error, :overloaded} -> send_resp(conn, 503, "engine overloaded")
+      {:error, :not_a_json_object} -> send_legacy_error(conn, "must be a JSON object")
+      {:error, %{} = errors} -> send_legacy_error(conn, errors)
     end
   end
 
@@ -267,6 +292,21 @@ defmodule Autoangel.Ingest do
 
   defp stamp(%Sample{} = sample, time), do: %{sample | received_at: time}
 
+  defp send_legacy_reply(conn, %{accepted: 0}),
+    do: send_legacy_error(conn, "too many different series")
+
+  defp send_legacy_reply(conn, _result) do
+    conn
+    |> put_resp_content_type("application/json")
+    |> send_resp(201, ~s({"message":"Data sent to TimescaleDB"}))
+  end
+
+  defp send_legacy_error(conn, error) do
+    conn
+    |> put_resp_content_type("application/json")
+    |> send_resp(400, JSON.encode!(%{error: error}))
+  end
+
   defp send_json(conn, status, %{accepted: accepted, rejected_cardinality: rejected}) do
     conn
     |> put_resp_content_type("application/json")
@@ -280,12 +320,24 @@ defmodule Autoangel.HTTP.Ingest do
   def init(opts), do: opts
 
   def call(conn, opts) do
-    conn = Auth.call(conn, Keyword.put(opts, :role, :ingest))
+    conn =
+      if legacy_anonymous?(conn, opts),
+        do: conn,
+        else: Auth.call(conn, Keyword.put(opts, :role, :ingest))
 
     if conn.halted,
       do: conn,
       else:
         RateLimit.call(conn, opts)
         |> then(&if(&1.halted, do: &1, else: Ingest.call(&1, opts)))
+  end
+
+  # `POST /api/v1/metric` skips the login only when the operator turned it on
+  # (`AUTOANGEL_LEGACY_METRIC_ANONYMOUS=true`), as Angelweb never asked for one.
+  defp legacy_anonymous?(conn, opts) do
+    config = Keyword.get(opts, :config, Application.get_env(:autoangel_core, :config, %{}))
+
+    conn.method == "POST" and conn.request_path == "/api/v1/metric" and
+      get_in(config, [:legacy_metric, :anonymous]) == true
   end
 end

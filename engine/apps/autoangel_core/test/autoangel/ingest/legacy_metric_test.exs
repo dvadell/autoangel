@@ -1,0 +1,166 @@
+defmodule Autoangel.Ingest.LegacyMetricTest do
+  @moduledoc """
+  `POST /api/v1/metric`, the Angelweb probe format. The rules and the messages
+  come from Angelweb's `IncomingMetricPayload` and `MetricController`.
+  """
+  use ExUnit.Case, async: false
+
+  import Plug.Conn
+
+  alias Autoangel.Exposition.Sample
+  alias Autoangel.HTTP.Ingest, as: HTTPIngest
+  alias Autoangel.Ingest.LegacyMetric
+  alias Autoangel.SeriesRegistry
+
+  describe "parse/1" do
+    test "Angelweb's README example becomes a gauge Sample" do
+      body = ~s({"short_name":"example_metric","graph_value":43,"reporter":"dummy_reporter"})
+
+      assert {:ok, %Sample{} = sample} = LegacyMetric.parse(body)
+      assert sample.name == "example_metric"
+      assert sample.value == 43.0
+      assert sample.labels == %{"reporter" => "dummy_reporter"}
+      assert sample.type_hint == :gauge
+      assert sample.timestamp == nil
+    end
+
+    test "type c is a counter, type g and no type are gauges" do
+      assert {:ok, %Sample{type_hint: :counter}} =
+               LegacyMetric.parse(~s({"short_name":"m","graph_value":1,"type":"c"}))
+
+      assert {:ok, %Sample{type_hint: :gauge}} =
+               LegacyMetric.parse(~s({"short_name":"m","graph_value":1,"type":"g"}))
+
+      assert {:ok, %Sample{type_hint: :gauge}} =
+               LegacyMetric.parse(~s({"short_name":"m","graph_value":1}))
+    end
+
+    test "decimals and numeric strings are accepted" do
+      assert {:ok, %Sample{value: 4.5}} =
+               LegacyMetric.parse(~s({"short_name":"m","graph_value":4.5}))
+
+      assert {:ok, %Sample{value: 7.0}} =
+               LegacyMetric.parse(~s({"short_name":"m","graph_value":"7"}))
+
+      assert {:ok, %Sample{value: 7.25}} =
+               LegacyMetric.parse(~s({"short_name":"m","graph_value":"7.25"}))
+    end
+
+    test "a name Autoangel cannot hold is made safe" do
+      assert {:ok, %Sample{name: "backup_time_s"}} =
+               LegacyMetric.parse(~s({"short_name":"backup time-s","graph_value":1}))
+
+      assert {:ok, %Sample{name: "_9lives"}} =
+               LegacyMetric.parse(~s({"short_name":"9lives","graph_value":1}))
+    end
+
+    test "fields Angelweb ignored or stored elsewhere are accepted" do
+      body =
+        ~s({"short_name":"m","graph_value":1,"units":"s","message":"hi","min_value":0,"max_value":9,"graph_type":"time"})
+
+      assert {:ok, %Sample{labels: %{}}} = LegacyMetric.parse(body)
+    end
+
+    test "errors use Angelweb's field names and words" do
+      assert {:error, %{"short_name" => ["can't be blank"], "graph_value" => ["can't be blank"]}} =
+               LegacyMetric.parse("{}")
+
+      assert {:error, %{"type" => ["must be 'g' or 'c'"]}} =
+               LegacyMetric.parse(~s({"short_name":"m","graph_value":1,"type":"x"}))
+
+      assert {:error, %{"graph_value" => ["is invalid"]}} =
+               LegacyMetric.parse(~s({"short_name":"m","graph_value":"abc"}))
+
+      assert {:error, %{"short_name" => ["is invalid"]}} =
+               LegacyMetric.parse(~s({"short_name":5,"graph_value":1}))
+
+      assert {:error, %{"short_name" => ["can't be blank"]}} =
+               LegacyMetric.parse(~s({"short_name":"  ","graph_value":1}))
+    end
+
+    test "a body that is not a JSON object is refused" do
+      assert {:error, :not_a_json_object} = LegacyMetric.parse("[1]")
+      assert {:error, :not_a_json_object} = LegacyMetric.parse("nope")
+    end
+  end
+
+  describe "over HTTP" do
+    @token "legacy-token"
+
+    setup do
+      if pid = Process.whereis(SeriesRegistry), do: GenServer.stop(pid)
+      {:ok, registry} = SeriesRegistry.start_link(per_metric_limit: 100, total_limit: 1_000)
+      Process.unlink(registry)
+
+      on_exit(fn -> if Process.alive?(registry), do: GenServer.stop(registry) end)
+      :ok
+    end
+
+    defp pipeline(anonymous) do
+      HTTPIngest.init(
+        role: :ingest,
+        config: %{
+          ingest: %{token: @token},
+          ingest_rate_limit: %{rate: 1_000, burst: 1_000},
+          legacy_metric: %{anonymous: anonymous}
+        },
+        table: String.to_atom("legacy_ingest_#{System.unique_integer([:positive])}"),
+        worker_fun: fn _index -> self() end,
+        storage_writer: self(),
+        receive_time: 5_000
+      )
+    end
+
+    defp post_metric(body, pipeline, token \\ nil, path \\ "/api/v1/metric") do
+      conn = Plug.Test.conn(:post, path, body)
+      conn = if token, do: put_req_header(conn, "authorization", "Bearer " <> token), else: conn
+      HTTPIngest.call(put_req_header(conn, "content-type", "application/json"), pipeline)
+    end
+
+    test "with the switch on, an anonymous post gets Angelweb's 201 reply" do
+      conn = post_metric(~s({"short_name":"example_metric","graph_value":43}), pipeline(true))
+
+      assert conn.status == 201
+      assert JSON.decode!(conn.resp_body) == %{"message" => "Data sent to TimescaleDB"}
+      assert_receive {:"$gen_cast", {:samples, [%Sample{name: "example_metric", value: 43.0}]}}
+    end
+
+    test "a counter post reaches the Workers as a counter" do
+      conn = post_metric(~s({"short_name":"hits","graph_value":3,"type":"c"}), pipeline(true))
+      assert conn.status == 201
+      assert_receive {:"$gen_cast", {:samples, [%Sample{name: "hits", series_kind: :counter}]}}
+    end
+
+    test "with the switch off, an anonymous post is refused" do
+      conn = post_metric(~s({"short_name":"m","graph_value":1}), pipeline(false))
+      assert conn.status == 401
+      refute_receive {:"$gen_cast", {:samples, _}}
+    end
+
+    test "with the switch off, a post with the token works" do
+      conn = post_metric(~s({"short_name":"m","graph_value":1}), pipeline(false), @token)
+      assert conn.status == 201
+    end
+
+    test "the switch does not open the other endpoints" do
+      conn = post_metric(~s({"name":"m","value":1}), pipeline(true), nil, "/api/v1/push/json")
+      assert conn.status == 401
+    end
+
+    test "a bad body gets 400 and Angelweb's error shape" do
+      conn = post_metric(~s({"graph_value":"x","type":"z"}), pipeline(true))
+
+      assert conn.status == 400
+
+      assert JSON.decode!(conn.resp_body) == %{
+               "error" => %{
+                 "graph_value" => ["is invalid"],
+                 "short_name" => ["can't be blank"],
+                 "type" => ["must be 'g' or 'c'"]
+               }
+             }
+
+      refute_receive {:"$gen_cast", {:samples, _}}
+    end
+  end
+end

@@ -24,6 +24,7 @@ defmodule Autoangel.Config do
     level_shift: %{min_samples: 10},
     drift: %{threshold: 3.0, window: 4_096},
     detector: %{name: "robust"},
+    legacy_metric: %{anonymous: false},
     sensitivity: 1.0,
     series_overrides: [],
     scrape_targets: [],
@@ -259,6 +260,7 @@ defmodule Autoangel.Config do
     {[:learning, :cycles], "AUTOANGEL_LEARNING_CYCLES", :integer},
     {[:seasonality, :interval], "AUTOANGEL_SEASONALITY_INTERVAL", :integer},
     {[:detector, :name], "AUTOANGEL_DETECTOR", :string},
+    {[:legacy_metric, :anonymous], "AUTOANGEL_LEGACY_METRIC_ANONYMOUS", :boolean},
     {[:plugins, :telegram, :bot_token], "AUTOANGEL_TELEGRAM_BOT_TOKEN", :string},
     {[:plugins, :telegram, :chat_id], "AUTOANGEL_TELEGRAM_CHAT_ID", :string},
     {[:plugins, :telegram, :feedback_buttons], "AUTOANGEL_TELEGRAM_FEEDBACK_BUTTONS", :boolean}

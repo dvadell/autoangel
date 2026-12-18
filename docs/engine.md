@@ -60,7 +60,27 @@ alerts. `AUTOANGEL_SEASONALITY_INTERVAL` (seconds, default 21600) sets how often
 Engine looks for daily and weekly patterns. `AUTOANGEL_DETECTOR` (default `robust`)
 picks the anomaly detector; see "Detectors" below. `AUTOANGEL_TELEGRAM_BOT_TOKEN` and
 `AUTOANGEL_TELEGRAM_CHAT_ID` turn on the Telegram alerts with no file (set both);
-`AUTOANGEL_TELEGRAM_FEEDBACK_BUTTONS=false` removes the "mute" and "this was normal" buttons. Every other setting keeps its default unless a file changes it.
+`AUTOANGEL_TELEGRAM_FEEDBACK_BUTTONS=false` removes the "mute" and "this was normal" buttons. `AUTOANGEL_LEGACY_METRIC_ANONYMOUS=true` lets Angelweb-style probes post with no token. Every other setting keeps its default unless a file changes it.
+
+### Angelweb probes: `POST /api/v1/metric`
+
+The ingest port also takes the Angelweb probe format, so a client written for
+Angelweb only needs a new host and port.
+
+```sh
+curl -X POST "http://127.0.0.1:9400/api/v1/metric" -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $AUTOANGEL_INGEST_TOKEN" \
+  -d '{"short_name": "example_metric", "graph_value": 43, "reporter": "dummy_reporter"}'
+```
+
+- `short_name` (required) is the Series name. Characters outside `a-z A-Z 0-9 _ :` become `_`.
+- `graph_value` (required) is a number. Decimals are fine (Angelweb took whole numbers only).
+- `type` is `g` (gauge, the default) or `c` (counter, scored by its rate).
+- `reporter` becomes the label `reporter`. `units`, `message`, `min_value`, `max_value` and
+  `graph_type` are accepted and not used yet.
+- Replies: `201 {"message":"Data sent to TimescaleDB"}`, or `400 {"error":{"<field>":["<why>"]}}`.
+- Angelweb needed no login. Here the token is required unless you set
+  `AUTOANGEL_LEGACY_METRIC_ANONYMOUS=true`. The switch opens this one route only.
 
 ### Detectors
 
