@@ -27,6 +27,7 @@ defmodule Autoangel.Ingest do
   import Plug.Conn
   alias Autoangel.Exposition
   alias Autoangel.Exposition.Sample
+  alias Autoangel.Ingest.GraphLimits
   alias Autoangel.Ingest.JsonSample
   alias Autoangel.Ingest.LegacyMetric
   alias Autoangel.{Ingest.Metrics, SeriesRegistry, Workers}
@@ -98,7 +99,11 @@ defmodule Autoangel.Ingest do
     with {:ok, body, conn} <- read_body_limited(conn, max_size),
          {:ok, sample, meta} <- LegacyMetric.parse(body),
          {:ok, result} <- process_samples([sample], opts) do
-      if result.accepted > 0, do: enqueue_graph_meta(meta, opts)
+      if result.accepted > 0 do
+        enqueue_graph_meta(meta, opts)
+        enqueue_range_event(meta.name, sample.value, opts)
+      end
+
       send_legacy_reply(conn, result)
     else
       {:error, :too_large, conn} -> send_resp(conn, 413, "request body too large")
@@ -255,9 +260,30 @@ defmodule Autoangel.Ingest do
 
   # The graph's own data (units, limits, type) goes to the Storage_Writer as a
   # `:graph_meta` row. A post with none of it has nothing to store.
-  defp enqueue_graph_meta(meta, _opts) when map_size(meta) <= 1, do: :ok
+  # A value outside the graph's min and max is an event, as in Angelweb. The
+  # limits are the ones this probe carried, else the last ones seen.
+  defp enqueue_range_event(name, value, opts) do
+    case GraphLimits.check(name, value) do
+      nil ->
+        :ok
+
+      text ->
+        case Keyword.get(opts, :storage_writer) do
+          nil ->
+            :ok
+
+          writer ->
+            event = %{name: name, text: text, ts_ms: Autoangel.Clock.now_ms()}
+            GenServer.cast(writer, {:enqueue, :graph_event, [event]})
+        end
+    end
+  end
+
+  defp enqueue_graph_meta(meta, _opts) when map_size(meta) <= 1, do: GraphLimits.remember(meta)
 
   defp enqueue_graph_meta(meta, opts) do
+    GraphLimits.remember(meta)
+
     case Keyword.get(opts, :storage_writer) do
       nil -> :ok
       writer -> GenServer.cast(writer, {:enqueue, :graph_meta, [meta]})

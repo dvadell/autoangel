@@ -2,7 +2,7 @@
 
 Goal: a client that sends probes to Angelweb (`POST /api/v1/metric`) can send to Autoangel with only a new host and port. Autoangel also gets Angelweb's pages and look. Autoangel keeps its own interfaces.
 
-Status: plan only. Nothing is built. Execution starts on the operator's go.
+Status (2026-12-19): PR1 to PR7 are built and committed on main, not pushed. PR4, PR5 and PR6 wait for the operator's review. Speed checks (perf boxes) are not measured.
 
 ## What Angelweb is (read from `dvadell/angelweb` main, 1 commit)
 

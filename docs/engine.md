@@ -81,6 +81,9 @@ curl -X POST "http://127.0.0.1:9400/api/v1/metric" -H "Content-Type: application
   the stored value). `message` is ignored. Run `docs/readonly-role.sql` again after the
   Engine migrates to schema 4, so the Console can read the new tables.
 - Replies: `201 {"message":"Data sent to TimescaleDB"}`, or `400 {"error":{"<field>":["<why>"]}}`.
+- A value below `min_value` or above `max_value` (the ones in the probe, else the last ones
+  this Engine saw; kept in memory) writes an event such as `Value 912 is above max_value 500.0`.
+  The Console shows the newest events on the graph's page. Every such probe writes one event.
 - Angelweb needed no login. Here the token is required unless you set
   `AUTOANGEL_LEGACY_METRIC_ANONYMOUS=true`. The switch opens this one route only.
 

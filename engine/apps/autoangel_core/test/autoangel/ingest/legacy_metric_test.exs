@@ -150,6 +150,50 @@ defmodule Autoangel.Ingest.LegacyMetricTest do
                        [%{name: "q", units: "ms", min_value: +0.0, max_value: 5.0}]}}
     end
 
+    test "a value above max_value writes an event with Angelweb's words" do
+      body = ~s({"short_name":"range_hi","graph_value":912,"max_value":500})
+      assert post_metric(body, pipeline(true)).status == 201
+
+      assert_receive {:"$gen_cast",
+                      {:enqueue, :graph_event,
+                       [%{name: "range_hi", text: "Value 912 is above max_value 500.0", ts_ms: ts}]}}
+
+      assert is_integer(ts)
+    end
+
+    test "a value below min_value writes an event, a decimal value keeps its decimals" do
+      body = ~s({"short_name":"range_lo","graph_value":-0.5,"min_value":0})
+      assert post_metric(body, pipeline(true)).status == 201
+
+      assert_receive {:"$gen_cast",
+                      {:enqueue, :graph_event, [%{text: "Value -0.5 is below min_value 0.0"}]}}
+    end
+
+    test "a value on the limit or inside it writes no event" do
+      assert post_metric(
+               ~s({"short_name":"range_in","graph_value":5,"max_value":5}),
+               pipeline(true)
+             ).status == 201
+
+      assert post_metric(~s({"short_name":"range_in","graph_value":3}), pipeline(true)).status ==
+               201
+
+      refute_receive {:"$gen_cast", {:enqueue, :graph_event, _}}
+    end
+
+    test "a later probe without limits is checked against the last ones seen" do
+      assert post_metric(
+               ~s({"short_name":"range_mem","graph_value":1,"max_value":10}),
+               pipeline(true)
+             ).status == 201
+
+      assert post_metric(~s({"short_name":"range_mem","graph_value":11}), pipeline(true)).status ==
+               201
+
+      assert_receive {:"$gen_cast",
+                      {:enqueue, :graph_event, [%{text: "Value 11 is above max_value 10.0"}]}}
+    end
+
     test "a post with no graph data sends none" do
       assert post_metric(~s({"short_name":"q","graph_value":1}), pipeline(true)).status == 201
       refute_receive {:"$gen_cast", {:enqueue, :graph_meta, _}}

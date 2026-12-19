@@ -36,6 +36,9 @@ services:
       # mass-loader run gets its pattern quickly. Use the default in production.
       AUTOANGEL_SEASONALITY_INTERVAL: "15"
       AUTOANGEL_DETECTOR: "robust"
+      # Angelweb probes (POST /api/v1/metric) may post with no token. Safe here because
+      # the ports are published on 127.0.0.1 only. Remove it if you publish them.
+      AUTOANGEL_LEGACY_METRIC_ANONYMOUS: "true"
       # Telegram alerts: set both to turn them on (values come from your shell or a .env file).
       # AUTOANGEL_TELEGRAM_BOT_TOKEN: ${AUTOANGEL_TELEGRAM_BOT_TOKEN}
       # AUTOANGEL_TELEGRAM_CHAT_ID: ${AUTOANGEL_TELEGRAM_CHAT_ID}
