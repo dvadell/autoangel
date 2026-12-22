@@ -15,6 +15,7 @@ defmodule Console.Config do
   | `AUTOANGEL_CONSOLE_SECRET_KEY_BASE` | signs the session cookie, at least 64 bytes | required |
   | `AUTOANGEL_CONSOLE_ENGINE_URL` | Engine Control_API base URL for feedback | none (feedback off) |
   | `AUTOANGEL_CONSOLE_ENGINE_TOKEN` | bearer token for the Control_API | none |
+  | `AUTOANGEL_CONSOLE_INGEST_URL` | Engine ingest base URL; turns on the `POST /api/v1/metric` relay | none (relay off) |
   | `AUTOANGEL_CONSOLE_MCP_TOKEN` | bearer token for `/mcp`, separate from the web credentials | none (`/mcp` refuses everything) |
   | `AUTOANGEL_CONSOLE_MCP_WRITE_TOOLS` | `true` offers the write tool `give_feedback` | `false` |
   | `AUTOANGEL_CONSOLE_RECENT_SECONDS` | how long ended Anomalies stay listed | `86400` |
@@ -40,6 +41,7 @@ defmodule Console.Config do
           health_exempt: boolean(),
           secret_key_base: String.t(),
           engine_url: String.t() | nil,
+          ingest_url: String.t() | nil,
           engine_token: String.t() | nil,
           mcp_token: String.t() | nil,
           mcp_write_tools: boolean(),
@@ -65,7 +67,8 @@ defmodule Console.Config do
       auth: parse_auth(get(env, "USER"), get(env, "PASSWORD"), get(env, "TOKEN")),
       health_exempt: parse_boolean(get(env, "HEALTH_EXEMPT"), "HEALTH_EXEMPT"),
       secret_key_base: parse_secret(get(env, "SECRET_KEY_BASE")),
-      engine_url: parse_url(get(env, "ENGINE_URL")),
+      engine_url: parse_url(get(env, "ENGINE_URL"), "ENGINE_URL"),
+      ingest_url: parse_url(get(env, "INGEST_URL"), "INGEST_URL"),
       mcp_write_tools: parse_boolean(get(env, "MCP_WRITE_TOOLS"), "MCP_WRITE_TOOLS"),
       mcp_token: parse_mcp_token(get(env, "MCP_TOKEN"), get(env, "TOKEN"), get(env, "PASSWORD")),
       recent_seconds: positive(env, "RECENT_SECONDS", 86_400),
@@ -142,15 +145,15 @@ defmodule Console.Config do
 
   defp positive(env, name, default), do: parse_positive_integer(get(env, name), default, name)
 
-  defp parse_url(nil), do: {:ok, nil}
+  defp parse_url(nil, _name), do: {:ok, nil}
 
-  defp parse_url(value) do
+  defp parse_url(value, name) do
     case URI.parse(value) do
       %URI{scheme: scheme, host: host} when scheme in ["http", "https"] and is_binary(host) ->
         {:ok, value}
 
       _ ->
-        {:error, "#{var("ENGINE_URL")} must be an http or https URL"}
+        {:error, "#{var(name)} must be an http or https URL"}
     end
   end
 

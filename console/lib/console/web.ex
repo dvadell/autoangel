@@ -1,5 +1,8 @@
 defmodule Console.Router do
-  @moduledoc "Routes. Everything except an explicitly exempted `/healthz` requires authentication."
+  @moduledoc """
+  Routes. Everything requires authentication except an explicitly exempted
+  `/healthz` and the `POST /api/v1/metric` relay, whose credential the Engine checks.
+  """
   use Phoenix.Router
 
   import Plug.Conn
@@ -27,6 +30,11 @@ defmodule Console.Router do
   scope "/", Console do
     pipe_through(:health)
     get("/healthz", HealthController, :show)
+  end
+
+  # Angelweb probes post here; the Engine checks the credential, not the Console.
+  scope "/", Console do
+    post("/api/v1/metric", MetricRelay, :create)
   end
 
   scope "/", Console do

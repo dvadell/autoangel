@@ -35,6 +35,18 @@ defmodule Console.ConfigTest do
     end
   end
 
+  test "the metric relay is off by default and its URL is validated" do
+    assert {:ok, %{ingest_url: nil}} = Config.from_env(@valid)
+
+    assert {:ok, %{ingest_url: "http://engine:9400"}} =
+             Config.from_env(env(%{"AUTOANGEL_CONSOLE_INGEST_URL" => "http://engine:9400"}))
+
+    assert {:error, [message]} =
+             Config.from_env(env(%{"AUTOANGEL_CONSOLE_INGEST_URL" => "engine:9400"}))
+
+    assert message == "AUTOANGEL_CONSOLE_INGEST_URL must be an http or https URL"
+  end
+
   test "credentials are required" do
     assert {:error, [message]} =
              Config.from_env(%{"AUTOANGEL_CONSOLE_SECRET_KEY_BASE" => @secret})

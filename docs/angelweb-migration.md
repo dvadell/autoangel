@@ -15,6 +15,18 @@ Change only the host and the port. The path stays `/api/v1/metric`.
 `compose.stack.yml` sets the anonymous switch and publishes the ports on `127.0.0.1` only.
 Take the switch out if you publish them.
 
+### Only the Console online
+
+Set `AUTOANGEL_CONSOLE_INGEST_URL` to the Engine's ingest address (in compose,
+`http://engine:9400`). The Console then also answers `POST /api/v1/metric` and passes
+each probe, with its `Authorization` header, to the Engine. Probes use the Console's
+address, for example `https://angel.example.com/api/v1/metric`, and the Engine ports
+stay private.
+
+The Console does not ask probes to log in. The Engine decides: it takes the ingest
+token, or no token when the anonymous switch is on. Then anyone who can reach the
+Console can post values. Bodies over 1 MiB get `413`; a stopped Engine gives `502`.
+
 ## 2. Check one probe
 
 ```sh

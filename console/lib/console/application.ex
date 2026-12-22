@@ -59,6 +59,7 @@ defmodule Console.Application do
     :engine_not_reporting_seconds,
     :engine_url,
     :engine_token,
+    :ingest_url,
     :mcp_token,
     :mcp_write_tools,
     :recent_seconds,

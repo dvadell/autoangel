@@ -61,6 +61,8 @@ services:
       AUTOANGEL_CONSOLE_DATABASE_URL: ecto://autoangel:autoangel@timescaledb:5432/autoangel
       AUTOANGEL_CONSOLE_ENGINE_URL: http://engine:9401
       AUTOANGEL_CONSOLE_ENGINE_TOKEN: control-dev
+      # Angelweb probes may post to the Console (port 4020); it passes them to the Engine.
+      AUTOANGEL_CONSOLE_INGEST_URL: http://engine:9400
       AUTOANGEL_CONSOLE_BIND: 0.0.0.0
     ports:
       - "127.0.0.1:4020:4000"

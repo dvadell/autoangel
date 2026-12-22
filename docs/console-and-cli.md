@@ -40,6 +40,7 @@ The ones you always set:
 | `AUTOANGEL_CONSOLE_SECRET_KEY_BASE` | signs the session cookie, at least 64 bytes |
 | `AUTOANGEL_CONSOLE_ENGINE_URL` and `_ENGINE_TOKEN` | the Control_API, for feedback, Series details and value tests |
 | `AUTOANGEL_CONSOLE_MCP_TOKEN` | the credential for `/mcp`; it must differ from the web credential |
+| `AUTOANGEL_CONSOLE_INGEST_URL` | optional: the Engine ingest address; the Console then relays Angelweb probes (`POST /api/v1/metric`), see `docs/angelweb-migration.md` |
 
 The Console refuses to start without a credential, a long secret and a database it
 can read. It logs the reason and stops.
