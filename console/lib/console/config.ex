@@ -12,6 +12,7 @@ defmodule Console.Config do
   | `AUTOANGEL_CONSOLE_USER` / `_PASSWORD` | static basic credentials | none |
   | `AUTOANGEL_CONSOLE_TOKEN` | static bearer token | none |
   | `AUTOANGEL_CONSOLE_HEALTH_EXEMPT` | `true` lets `/healthz` skip authentication | `false` |
+  | `AUTOANGEL_CONSOLE_ORIGINS` | comma-separated public origins for the live socket, e.g. `https://console.example.com` behind a TLS proxy | none (the Console's own host, scheme and port) |
   | `AUTOANGEL_CONSOLE_SECRET_KEY_BASE` | signs the session cookie, at least 64 bytes | required |
   | `AUTOANGEL_CONSOLE_ENGINE_URL` | Engine Control_API base URL for feedback | none (feedback off) |
   | `AUTOANGEL_CONSOLE_ENGINE_TOKEN` | bearer token for the Control_API | none |
@@ -45,6 +46,7 @@ defmodule Console.Config do
           engine_token: String.t() | nil,
           mcp_token: String.t() | nil,
           mcp_write_tools: boolean(),
+          origins: [String.t()],
           recent_seconds: pos_integer(),
           chart_point_limit: pos_integer(),
           raw_retention_seconds: pos_integer(),
@@ -66,6 +68,7 @@ defmodule Console.Config do
         ),
       auth: parse_auth(get(env, "USER"), get(env, "PASSWORD"), get(env, "TOKEN")),
       health_exempt: parse_boolean(get(env, "HEALTH_EXEMPT"), "HEALTH_EXEMPT"),
+      origins: parse_origins(get(env, "ORIGINS")),
       secret_key_base: parse_secret(get(env, "SECRET_KEY_BASE")),
       engine_url: parse_url(get(env, "ENGINE_URL"), "ENGINE_URL"),
       ingest_url: parse_url(get(env, "INGEST_URL"), "INGEST_URL"),
@@ -155,6 +158,30 @@ defmodule Console.Config do
       _ ->
         {:error, "#{var(name)} must be an http or https URL"}
     end
+  end
+
+  # Origins the browser may open the LiveView socket from, for example
+  # "https://console.example.com" behind a TLS proxy. Empty means the host,
+  # scheme and port the Console itself sees.
+  defp parse_origins(nil), do: {:ok, []}
+
+  defp parse_origins(value) do
+    origins = value |> String.split(",", trim: true) |> Enum.map(&String.trim/1)
+
+    if origins != [] and Enum.all?(origins, &origin?/1),
+      do: {:ok, Enum.map(origins, &String.trim_trailing(&1, "/"))},
+      else:
+        {:error,
+         "#{var("ORIGINS")} must be a comma-separated list of http or https origins, " <>
+           "such as https://console.example.com"}
+  end
+
+  defp origin?(origin) do
+    match?(
+      %URI{scheme: scheme, host: host, path: path}
+      when scheme in ["http", "https"] and is_binary(host) and host != "" and path in [nil, "/"],
+      URI.parse(origin)
+    )
   end
 
   defp parse_boolean(nil, _name), do: {:ok, false}

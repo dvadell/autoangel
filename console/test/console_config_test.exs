@@ -47,6 +47,27 @@ defmodule Console.ConfigTest do
     assert message == "AUTOANGEL_CONSOLE_INGEST_URL must be an http or https URL"
   end
 
+  test "socket origins default to the Console's own and accept a public list" do
+    assert {:ok, %{origins: []}} = Config.from_env(@valid)
+    assert Console.Application.check_origin([]) == :conn
+
+    assert {:ok, %{origins: ["https://angel.example.com", "http://other.example:8080"]}} =
+             Config.from_env(
+               env(%{
+                 "AUTOANGEL_CONSOLE_ORIGINS" =>
+                   "https://angel.example.com/, http://other.example:8080"
+               })
+             )
+
+    assert Console.Application.check_origin(["https://angel.example.com"]) ==
+             ["https://angel.example.com"]
+
+    for bad <- ["angel.example.com", "ftp://x.example", "https://x.example/path", ","] do
+      assert {:error, [message]} = Config.from_env(env(%{"AUTOANGEL_CONSOLE_ORIGINS" => bad}))
+      assert message =~ "AUTOANGEL_CONSOLE_ORIGINS"
+    end
+  end
+
   test "credentials are required" do
     assert {:error, [message]} =
              Config.from_env(%{"AUTOANGEL_CONSOLE_SECRET_KEY_BASE" => @secret})

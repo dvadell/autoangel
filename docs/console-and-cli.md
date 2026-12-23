@@ -51,8 +51,13 @@ The Console listens on `127.0.0.1:4000` unless you change `_BIND` and `_PORT`, a
 speaks plain HTTP. Put a reverse proxy in front of it and let the proxy hold the
 certificate. Two things must pass through, or the pages load but go dead:
 
-- the `Host` header, unchanged (the live socket checks that its origin matches the page);
+- the `Host` header, unchanged;
 - the WebSocket upgrade on `/live`.
+
+Also set `AUTOANGEL_CONSOLE_ORIGINS` to the public address, for example
+`https://console.example.com`. The live socket only accepts its own origin, and
+behind the proxy the Console sees `http` on its own port, not `https` on 443. Without
+it the log fills with "Could not check origin for Phoenix.Socket transport".
 
 ```nginx
 server {

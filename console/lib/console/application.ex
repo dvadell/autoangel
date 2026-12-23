@@ -94,8 +94,14 @@ defmodule Console.Application do
       secret_key_base: config.secret_key_base,
       adapter: Bandit.PhoenixAdapter,
       live_view: [signing_salt: "console-live-view"],
-      # Accept the LiveView socket only from the host the page was served from.
-      check_origin: :conn
+      check_origin: check_origin(config.origins)
     ]
   end
+
+  # Accept the LiveView socket only from the page's own origin. Behind a TLS proxy
+  # the Console sees http and its own port, so the public origin must be listed.
+  @doc false
+  @spec check_origin([String.t()]) :: :conn | [String.t()]
+  def check_origin([]), do: :conn
+  def check_origin(origins), do: origins
 end
