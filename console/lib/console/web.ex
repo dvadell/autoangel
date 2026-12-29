@@ -106,11 +106,11 @@ defmodule Console.Endpoint do
     only: ~W(graphs.css console.css images)
   )
 
-  # uPlot charting library, vendored (the Console makes no outside requests).
+  # Chart.js and the Console's chart code, vendored (the Console makes no outside requests).
   plug(Plug.Static,
-    at: "/assets/uplot",
-    from: {:autoangel_console, "priv/static/uplot"},
-    only: ~W(uPlot.iife.min.js uPlot.min.css)
+    at: "/assets/chartjs",
+    from: {:autoangel_console, "priv/static/chartjs"},
+    only: ~W(chart.umd.min.js autoangel-chart.js)
   )
 
   plug(Plug.RequestId)

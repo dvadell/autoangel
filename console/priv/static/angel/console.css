@@ -203,6 +203,27 @@ button[disabled] {
   position: relative;
 }
 
+/* The chart fills its box, so it resizes with the window and in fullscreen. */
+#chart-wrap > div[data-chart] {
+  position: relative;
+  height: 340px;
+  padding: 36px 8px 4px;
+  box-sizing: border-box;
+  border: 1px solid var(--stroke-green);
+  border-radius: var(--radius-input);
+  background: #fafaf6;
+}
+
+#chart-wrap > div[data-chart] canvas {
+  display: block;
+}
+
+#chart-wrap > div[data-chart] svg {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
 #fullscreen {
   position: absolute;
   top: 4px;
@@ -213,6 +234,11 @@ button[disabled] {
 #chart-wrap:fullscreen {
   background: #fff;
   padding: 20px;
+  box-sizing: border-box;
+}
+
+#chart-wrap:fullscreen > div[data-chart] {
+  height: calc(100vh - 40px);
 }
 
 .console-card svg.graph-row__preview {

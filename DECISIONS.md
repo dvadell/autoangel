@@ -3,6 +3,10 @@
 Dated entries. Never edit an old one. Add a new entry that replaces it.
 Benchmark numbers from the first spikes are in `docs/decisions.md`.
 
+## 2026-12-29: The series chart uses Chart.js, drawn on page load
+
+Replaced uPlot. The old chart was drawn only after the LiveView socket connected, so with no socket (a proxy that blocks WebSockets, or an origin error) it stayed a plain SVG with no axes, hover or zoom. The new chart is drawn on page load, and the socket only updates it. Chart.js is vendored, so there are still no outside requests. Rejected: Chart.js zoom and date adapters (extra files for little gain). Ticks and drag-to-zoom are our own code.
+
 ## 2026-12-29: No scraping
 
 It only takes pushes. Rejected: a pull mode like Prometheus.

@@ -13,95 +13,10 @@ defmodule Console.Layouts do
         <title>Autoangel Console</title>
         <link rel="stylesheet" href="/assets/angel/graphs.css" />
         <link rel="stylesheet" href="/assets/angel/console.css" />
-        <link rel="stylesheet" href="/assets/uplot/uPlot.min.css" />
-        <script defer src="/assets/uplot/uPlot.iife.min.js"></script>
+        <script defer src="/assets/chartjs/chart.umd.min.js"></script>
+        <script defer src="/assets/chartjs/autoangel-chart.js"></script>
         <script defer src="/assets/phoenix/phoenix.min.js"></script>
         <script defer src="/assets/live/phoenix_live_view.min.js"></script>
-        <script>
-          // Interactive chart: uPlot draws the line, the normal band and the Anomaly
-          // spans. Hover shows the exact time and value. Drag to zoom, double-click to reset.
-          window.AutoangelChart = {
-            mounted() { this.draw(); },
-            updated() { this.draw(); },
-            destroyed() { if (this.plot) this.plot.destroy(); },
-            draw() {
-              if (typeof uPlot === "undefined") return; // keep the static SVG
-              const d = JSON.parse(this.el.dataset.chart);
-              if (this.plot) this.plot.destroy();
-              this.el.innerHTML = "";
-              const fmt = (v) => v == null ? "-" : (Math.abs(v) >= 1000 ? v.toFixed(1) : +v.toPrecision(5)).toString();
-              const ts = d.ts.map((t) => t / 1000);
-              const opts = {
-                width: Math.max(this.el.clientWidth, 300), height: 320,
-                cursor: {drag: {x: true, y: false}, points: {size: 10, width: 2}},
-                scales: {x: {time: true}},
-                legend: {live: true},
-                axes: [{}, {values: (u, vs) => vs.map(fmt), size: 70}],
-                series: [
-                  {label: "Time (UTC)", value: (u, v) => v == null ? "-" :
-                     new Date(v * 1000).toISOString().replace("T", " ").slice(0, 19)},
-                  {label: "Value", stroke: "#0b4c3f", width: 1.5, value: (u, v) => fmt(v),
-                   points: {show: d.ts.length < 400, size: 5}},
-                  {label: "Normal low", stroke: "#60815b", dash: [4, 4], width: 1, value: (u, v) => fmt(v)},
-                  {label: "Normal high", stroke: "#60815b", dash: [4, 4], width: 1, value: (u, v) => fmt(v)},
-                ],
-                bands: [{series: [3, 2], fill: "rgba(50,165,55,0.18)"}],
-                hooks: {
-                ready: [(u) => u.over.appendChild(tip)],
-                setCursor: [(u) => {
-                  const idx = u.cursor.idx, left = u.cursor.left;
-                  if (idx == null || left == null || left < 0) { tip.style.display = "none"; return; }
-                  const t = u.data[0][idx] * 1000;
-                  const anomaly = d.spans.some(([a, b]) => t >= a && t <= b);
-                  const lo = u.data[2][idx], hi = u.data[3][idx];
-                  tip.innerHTML = "<b>" + new Date(t).toISOString().replace("T", " ").slice(0, 19) + " UTC</b><br>" +
-                    "Value: <b>" + fmt(u.data[1][idx]) + "</b><br>" +
-                    (lo == null ? "Normal range: none yet" : "Normal range: " + fmt(lo) + " to " + fmt(hi)) +
-                    (anomaly ? "<br><span style='color:#a1281f'><b>Inside an anomaly</b></span>" : "");
-                  tip.style.display = "block";
-                  const flip = left > u.over.clientWidth / 2;
-                  tip.style.left = (flip ? left - tip.offsetWidth - 14 : left + 14) + "px";
-                  tip.style.top = Math.max(u.cursor.top - tip.offsetHeight - 8, 0) + "px";
-                }],
-                draw: [(u) => {
-                  const ctx = u.ctx, r = uPlot.pxRatio;
-                  ctx.save(); ctx.font = (12 * r) + "px system-ui, sans-serif";
-                  ctx.fillStyle = "#a1281f";
-                  for (const [a, b] of d.spans) {
-                    const x1 = Math.max(u.valToPos(a / 1000, "x", true), u.bbox.left);
-                    const x2 = Math.min(u.valToPos(b / 1000, "x", true), u.bbox.left + u.bbox.width);
-                    if (x2 > x1) ctx.fillText("Anomaly", x1 + 3 * r, u.bbox.top + 14 * r);
-                  }
-                  const i = d.upper.findIndex((v) => v != null);
-                  if (i >= 0) {
-                    ctx.fillStyle = "#0b4c3f";
-                    ctx.fillText("Normal range", u.valToPos(u.data[0][i], "x", true) + 3 * r,
-                      u.valToPos(d.upper[i], "y", true) - 4 * r);
-                  }
-                  ctx.restore();
-                }],
-                drawClear: [(u) => {
-                  const ctx = u.ctx; ctx.save(); ctx.fillStyle = "rgba(220,60,50,0.18)";
-                  for (const [a, b] of d.spans) {
-                    const x1 = Math.max(u.valToPos(a / 1000, "x", true), u.bbox.left);
-                    const x2 = Math.min(u.valToPos(b / 1000, "x", true), u.bbox.left + u.bbox.width);
-                    if (x2 > x1) ctx.fillRect(x1, u.bbox.top, Math.max(x2 - x1, 2), u.bbox.height);
-                  }
-                  ctx.restore();
-                }]},
-              };
-              const tip = document.createElement("div");
-              tip.style.cssText = "position:absolute;display:none;pointer-events:none;z-index:10;" +
-                "background:#fff;border:1px solid #888;padding:4px 8px;font:12px system-ui,sans-serif;" +
-                "box-shadow:0 1px 4px rgba(0,0,0,.3);white-space:nowrap";
-              this.plot = new uPlot(opts, [ts, d.value, d.lower, d.upper], this.el);
-              if (!this.resizer) {
-                this.resizer = new ResizeObserver(() => this.plot && this.plot.setSize({width: Math.max(this.el.clientWidth, 300), height: 320}));
-                this.resizer.observe(this.el);
-              }
-            },
-          };
-        </script>
         <script>
           window.addEventListener("DOMContentLoaded", () => {
             const token = document.querySelector("meta[name='csrf-token']").getAttribute("content");
@@ -218,7 +133,7 @@ defmodule Console.Components do
     assigns =
       assigns
       |> assign(:geometry, geometry(assigns.chart, assigns.from, assigns.to))
-      |> assign(:data, chart_json(assigns.chart, assigns.to))
+      |> assign(:data, chart_json(assigns.chart, assigns.from, assigns.to))
 
     ~H"""
     <div id="chart-wrap">
@@ -266,9 +181,9 @@ defmodule Console.Components do
     """
   end
 
-  # Column data for uPlot: timestamps (ms), values, band edges (nil where there is no
+  # Column data for the Chart.js chart (priv/static/chartjs/autoangel-chart.js): timestamps (ms), values, band edges (nil where there is no
   # band at that time) and Anomaly spans.
-  defp chart_json(chart, to) do
+  defp chart_json(chart, from, to) do
     ms = &DateTime.to_unix(&1, :millisecond)
     pts = Enum.filter(chart.points, &is_number(&1.value))
     bands = chart.bands |> Enum.sort_by(&ms.(&1.ts)) |> Enum.map(&{ms.(&1.ts), &1})
@@ -279,7 +194,9 @@ defmodule Console.Components do
       value: Enum.map(pts, & &1.value),
       lower: Enum.map(edges, &elem(&1, 0)),
       upper: Enum.map(edges, &elem(&1, 1)),
-      spans: Enum.map(chart.markers, &[ms.(&1.start_time), ms.(&1.end_time || to)])
+      spans: Enum.map(chart.markers, &[ms.(&1.start_time), ms.(&1.end_time || to)]),
+      from: ms.(from),
+      to: ms.(to)
     })
   end
 

@@ -63,6 +63,28 @@ defmodule Console.GraphPageTest do
     assert html =~ "2026-12-18 12:00:00 UTC"
   end
 
+  test "the chart carries its data and the requested range, and loads Chart.js", %{conn: conn} do
+    {:ok, _view, html} = live(conn, "/series/#{@series.id}")
+
+    [json] = Regex.run(~r/data-chart="([^"]*)"/, html, capture: :all_but_first)
+    data = json |> unescape() |> JSON.decode!()
+
+    assert data["value"] == [1.0, 2.0]
+    assert is_integer(data["from"]) and is_integer(data["to"]) and data["to"] > data["from"]
+    assert html =~ ~S(src="/assets/chartjs/chart.umd.min.js")
+    assert html =~ ~S(src="/assets/chartjs/autoangel-chart.js")
+  end
+
+  test "the chart code is served without a login, and makes no outside request" do
+    for file <- ~W(chart.umd.min.js autoangel-chart.js) do
+      conn = get(build_conn(), "/assets/chartjs/#{file}")
+      assert conn.status == 200
+    end
+
+    conn = get(build_conn(), "/assets/chartjs/autoangel-chart.js")
+    refute conn.resp_body =~ ~r{https?://}
+  end
+
   test "without graph data the heading is the Series label and the lists are empty", %{conn: conn} do
     FakeData.put(series: [@series], heartbeat: DateTime.utc_now(), chart: @chart)
     {:ok, _view, html} = live(conn, "/series/#{@series.id}")
@@ -145,5 +167,13 @@ defmodule Console.GraphPageTest do
       {:ok, _view, html} = live(conn, "/graphs/queue")
       assert html =~ "No graph is named"
     end
+  end
+
+  defp unescape(text) do
+    text
+    |> String.replace("&quot;", ~S("))
+    |> String.replace("&amp;", "&")
+    |> String.replace("&lt;", "<")
+    |> String.replace("&gt;", ">")
   end
 end

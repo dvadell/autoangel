@@ -23,4 +23,8 @@ The web pages. Port 4000 in the container. The Console reads the database and ne
 
 - Shows the title, notes, the newest 10 events, range buttons, play and pause for a live redraw every 10 seconds, and fullscreen.
 - "Edit title and notes" saves through the Engine (`POST /api/v1/graph`), not the database.
-- Fullscreen does not resize the chart. (known gap)
+- The chart is drawn by Chart.js (vendored in `console/priv/static/chartjs/`). It is drawn when the page loads and does not wait for the LiveView socket. If it cannot be drawn, the plain SVG stays and a message says why.
+- The x axis is the requested range, in UTC, with ticks on round times. The y axis fits the visible values and starts and ends on round numbers. The normal range is included only when it is not much wider than the data.
+- Hovering shows the exact time, the value, the normal range, and whether the point is inside an anomaly. Dragging zooms. A double-click resets.
+- Anomalies are red bands with a label. The normal range is a green band.
+- Fullscreen resizes the chart.
