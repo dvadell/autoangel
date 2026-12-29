@@ -29,14 +29,10 @@ A metric is accepted when it first arrives. It appears in a list and gets a char
 - The Console never writes to the database.
 - The Console reads the database with a read-only login by default. (Decided 2026-12-29. Not built yet. See BACKLOG.)
 
-## What it deliberately won't do **[guess]**
+## What it deliberately won't do
 
 - No forecasting. The Angelweb forecast was dropped.
 - No query language like PromQL, and no Grafana data source.
 - No scraping, ever. It only takes pushes. (Decided 2026-12-29.)
 - No users, roles or teams. One Console login.
 - No import of old Angelweb data.
-
-## Open questions
-
-- Do all six alert channels work for real? I use all of them and have tested none yet. See BACKLOG.
