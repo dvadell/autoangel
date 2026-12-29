@@ -1,8 +1,8 @@
 defmodule Autoangel.Workers.HistoryOps do
   @moduledoc """
-  The pure parts of what Workers do with stored history: planning a warm start
-  and applying a seasonality decision to a Series (Requirements 44.1 to 44.5 and
-  12.1 to 12.7). Reading history is `Autoangel.History`; this module never reads.
+  Planning a warm start and applying a seasonality decision to a Series, with no I/O
+  (Requirements 44.1 to 44.5 and 12.1 to 12.7). Reading history is `Autoangel.History`;
+  this module never reads.
   """
 
   alias Autoangel.Detect.Seasonality

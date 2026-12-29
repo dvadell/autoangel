@@ -19,6 +19,8 @@ defmodule Console.MCP.Auth do
   def init(opts), do: opts
 
   @impl Plug
+  # False positive: denials are reported in the HTTP response; no telemetry pipeline for the plug.
+  # credo:disable-for-next-line OeditusCredo.Check.Warning.MissingTelemetryInAuthPlug
   def call(conn, _opts) do
     if authorized?(conn), do: conn, else: deny(conn)
   end
@@ -43,7 +45,7 @@ defmodule Console.MCP.Auth do
 
   defp deny(conn) do
     conn
-    |> put_resp_header("www-authenticate", ~s(Bearer realm="Autoangel Console MCP"))
+    |> put_resp_header("www-authenticate", ~S(Bearer realm="Autoangel Console MCP"))
     |> send_resp(401, "")
     |> halt()
   end

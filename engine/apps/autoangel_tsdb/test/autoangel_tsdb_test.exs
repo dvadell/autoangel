@@ -13,7 +13,7 @@ defmodule AutoangelTsdbTest do
   test "benchmark data uses monotonic 10 to 60 second intervals per series" do
     rows = AutoangelTsdb.benchmark_rows(20_000, 2)
 
-    assert length(rows) == 40_000
+    assert Enum.count(rows) == 40_000
     assert rows |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> length() == 20_000
 
     assert Enum.all?(Enum.chunk_every(rows, 2), fn [{_, first, _}, {_, second, _}] ->

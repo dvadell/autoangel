@@ -40,7 +40,13 @@ defmodule AutoangelConsole.MixProject do
       {:jason, "~> 1.4"},
       {:plug_crypto, "~> 2.1"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
-      {:dialyxir, "~> 1.4", only: [:dev], runtime: false},
+      {:excellent_migrations, "~> 0.1", only: [:dev, :test], runtime: false},
+      {:ex_slop, "~> 0.1", only: [:dev, :test], runtime: false},
+      {:credo_contrib, "~> 0.2.0", only: [:dev, :test], runtime: false},
+      {:extra_credo, github: "dvadell/extra_credo", only: [:dev, :test], runtime: false},
+      {:jump_credo_checks, "~> 0.4", only: [:dev], runtime: false},
+      {:oeditus_credo, "~> 0.8", only: [:dev, :test], runtime: false},
+      {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:stream_data, "~> 1.1", only: [:dev, :test]},
       # LiveViewTest parses HTML with it; test only, never in the release.
       {:lazy_html, "~> 0.1.14", only: :test}

@@ -301,7 +301,7 @@ defmodule AutoangelTsdb.SampleRoundTripPropertyTest do
   # producing maps of varying size (including the empty map).
   defp labels_generator do
     bind(
-      uniq_list_of(member_of(~w(region service zone team env cluster tenant shard)),
+      uniq_list_of(member_of(~W(region service zone team env cluster tenant shard)),
         max_length: 5
       ),
       fn keys ->
@@ -315,7 +315,7 @@ defmodule AutoangelTsdb.SampleRoundTripPropertyTest do
   defp unicode_value_generator do
     one_of([
       string(:printable, min_length: 1, max_length: 12),
-      member_of(["café", "naïve", "日本語", "Ωμέγα", "😀emoji", "Привет", "zürich"])
+      member_of(["café", "naïve", "日本語", "Ωμέγα", "\u{1F600}emoji", "Привет", "zürich"])
     ])
   end
 

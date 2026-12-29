@@ -27,6 +27,8 @@ defmodule Autoangel.Alert.Dispatcher do
   def current_time, do: System.system_time(:millisecond)
 
   def start_link(opts \\ []),
+    # Standard child start function: the process is started by its supervisor through child_spec.
+    # credo:disable-for-next-line Credo.Check.Extra.NoUnsupervisedProcesses
     do: GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name, __MODULE__))
 
   @spec event(GenServer.server(), tuple()) :: :ok
@@ -110,8 +112,10 @@ defmodule Autoangel.Alert.Dispatcher do
   # added only when a base URL is configured; the number of Candidates per alert
   # is configurable.
   defp render_opts(opts) do
-    [console_base_url: Keyword.get(opts, :console_base_url)]
-    |> Keyword.merge(Keyword.take(opts, [:max_candidates]))
+    Keyword.merge(
+      [console_base_url: Keyword.get(opts, :console_base_url)],
+      Keyword.take(opts, [:max_candidates])
+    )
   end
 
   defp restored_mutes(nil), do: MapSet.new()
@@ -205,6 +209,8 @@ defmodule Autoangel.Alert.Dispatcher do
   # alive, the call exits with `:noproc`; we catch that so a transient
   # unavailability never crashes the Dispatcher.
   defp dispatch_to_runner(runner, alert) when is_pid(runner) or is_atom(runner) do
+    # Fire-and-forget on purpose: a dispatch must never block or crash the Dispatcher.
+    # credo:disable-for-next-line /NoUnsupervisedProcesses|UnmanagedTask/
     Task.start(fn ->
       try do
         _ = PluginRunner.enqueue(runner, alert)

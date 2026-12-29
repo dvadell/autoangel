@@ -24,16 +24,18 @@ defmodule Autoangel.Plugin.Email do
   def validate_config(_), do: {:error, [:configuration]}
 
   defp missing_fields(config) do
-    [
-      {:server, value(config, :server)},
-      {:sender, value(config, :sender)},
-      {:recipients, value(config, :recipients)}
-    ]
-    |> Enum.flat_map(fn
-      {:recipients, recipients} when is_list(recipients) and recipients != [] -> []
-      {_field, value} when is_binary(value) and byte_size(value) > 0 -> []
-      {field, _value} -> [field]
-    end)
+    Enum.flat_map(
+      [
+        {:server, value(config, :server)},
+        {:sender, value(config, :sender)},
+        {:recipients, value(config, :recipients)}
+      ],
+      fn
+        {:recipients, recipients} when is_list(recipients) and recipients != [] -> []
+        {_field, value} when is_binary(value) and byte_size(value) > 0 -> []
+        {field, _value} -> [field]
+      end
+    )
   end
 
   defp invalid_recipient_fields(config) do
@@ -207,10 +209,7 @@ defmodule Autoangel.Plugin.Email do
   end
 
   defp send_packet(socket, data) do
-    case transport_send(socket, data) do
-      :ok -> :ok
-      {:error, reason} -> {:error, reason}
-    end
+    transport_send(socket, data)
   end
 
   defp expect(socket, expected) do
@@ -254,7 +253,7 @@ defmodule Autoangel.Plugin.Email do
     recipients = value(config, :recipients) |> Enum.join(", ")
     subject = value(config, :subject) || "Autoangel anomaly alert"
 
-    [
+    IO.iodata_to_binary([
       "From: ",
       sender,
       "\r\n",
@@ -266,8 +265,7 @@ defmodule Autoangel.Plugin.Email do
       "\r\n",
       "Content-Type: text/plain; charset=utf-8\r\n\r\n",
       format_alert(alert)
-    ]
-    |> IO.iodata_to_binary()
+    ])
   end
 
   defp format_alert(alert) do

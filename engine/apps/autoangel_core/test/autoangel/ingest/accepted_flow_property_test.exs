@@ -51,14 +51,14 @@ defmodule Autoangel.Ingest.AcceptedFlowPropertyTest do
 
   # A small metric-name alphabet so distinct label sets collide onto the same
   # metric name often enough to exercise the per-metric cardinality limit.
-  defp name_gen, do: member_of(~w(cpu mem disk net reqs))
+  defp name_gen, do: member_of(~W(cpu mem disk net reqs))
 
   # Build label maps by choosing a subset of a small fixed key set and pairing
   # each chosen key with a generated value. Using `map_of` over a 4-element key
   # domain trips StreamData's consecutive-duplicate guard (TooManyDuplicatesError)
   # because it keeps regenerating the same few keys; selecting a subset avoids
   # that while still covering 0..4 labels with varied values.
-  @label_keys ~w(host zone region shard)
+  @label_keys ~W(host zone region shard)
 
   defp labels_gen do
     gen all(
@@ -399,7 +399,6 @@ defmodule Autoangel.Ingest.AcceptedFlowPropertyTest do
       # rate; process_samples computes no rates).
       for sample <- delivered do
         input = find_input(push.input, sample)
-        assert input != nil
 
         assert sample.received_at == @receive_time
 
@@ -547,11 +546,9 @@ defmodule Autoangel.Ingest.AcceptedFlowPropertyTest do
         sample.name == "http_requests_total" and Map.get(sample.labels, "method") == "get"
       end)
 
-    assert get_sample != nil
     assert get_sample.timestamp == 123
 
     cpu_sample = Enum.find(delivered, fn sample -> sample.name == "cpu_seconds" end)
-    assert cpu_sample != nil
     assert cpu_sample.timestamp == @receive_time
 
     timestamps = delivered |> Enum.map(& &1.timestamp) |> Enum.sort()

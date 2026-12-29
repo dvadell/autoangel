@@ -132,7 +132,7 @@ defmodule AutoangelTsdb.IntegrationTest do
         assert version == stored_version(conn)
 
         # Every expected base table exists inside this schema.
-        for table <- ~w(series samples ingest_batches anomalies anomaly_candidates
+        for table <- ~W(series samples ingest_batches anomalies anomaly_candidates
                         engine_status baseline_bands schema_version) do
           assert table_exists?(conn, schema, table),
                  "expected table #{table} to exist in schema #{schema}"

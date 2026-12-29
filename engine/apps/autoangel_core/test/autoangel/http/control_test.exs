@@ -60,6 +60,8 @@ defmodule Autoangel.HTTP.ControlTest do
   end
 
   test "metrics survive the short-lived process that initializes the table" do
+    # The task is awaited on the next line; the point is a short-lived process.
+    # credo:disable-for-next-line /UnmanagedTask|AvoidUnawaitedTaskAsync/
     task = Task.async(fn -> Autoangel.Metrics.increment(:short_lived_counter, 3) end)
     assert :ok = Task.await(task)
     assert Autoangel.Metrics.counter(:short_lived_counter) == 3

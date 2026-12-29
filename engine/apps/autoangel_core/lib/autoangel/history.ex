@@ -150,7 +150,7 @@ defmodule Autoangel.History do
   defp pair_up([], _window, acc), do: acc
 
   defp pair_up([{key, ts} | rest], window, acc) do
-    near = rest |> Enum.take_while(fn {_k, t} -> t - ts <= window end)
+    near = Enum.take_while(rest, fn {_k, t} -> t - ts <= window end)
 
     pairs =
       for {other, _} <- near, other != key do
@@ -192,9 +192,11 @@ defmodule Autoangel.History.Server do
 
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts),
+    # Standard child start function: the process is started by its supervisor through child_spec.
+    # credo:disable-for-next-line Credo.Check.Extra.NoUnsupervisedProcesses
     do: GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name, __MODULE__))
 
-  @doc "The backend module and handle, connecting if needed."
+  @doc "Returns the backend module and its handle; opens the connection on first use."
   @spec connection(GenServer.server()) :: {:ok, module(), term()} | {:error, term()}
   def connection(server) do
     GenServer.call(server, :connection, 10_000)

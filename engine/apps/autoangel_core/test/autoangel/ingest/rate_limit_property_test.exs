@@ -1,3 +1,5 @@
+# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
+# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.Ingest.RateLimitPropertyTest do
   @moduledoc """
   Property 51 (Requirements 74.4, 74.5): per-credential rate limits.
@@ -151,6 +153,8 @@ defmodule Autoangel.Ingest.RateLimitPropertyTest do
     on_exit(fn -> safe_stop(registry) end)
 
     table = unique_table()
+    # Test-only fixture token, not a real credential.
+    # credo:disable-for-next-line OeditusCredo.Check.Security.HardcodedCredentials
     token = "ingest-secret-token"
 
     config = %{
@@ -220,6 +224,8 @@ defmodule Autoangel.Ingest.RateLimitPropertyTest do
     ]
 
     limiter = RateLimit.init(opts)
+    # Test-only fixture token, not a real credential.
+    # credo:disable-for-next-line OeditusCredo.Check.Security.HardcodedCredentials
     credential = "refill-credential"
 
     # Exhaust the burst.

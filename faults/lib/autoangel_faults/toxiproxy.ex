@@ -58,7 +58,7 @@ defmodule AutoangelFaults.Toxiproxy do
     do: :httpc.request(:get, {String.to_charlist(url), []}, [timeout: 5_000], [])
 
   defp request(:post, url, body) do
-    request = {String.to_charlist(url), [], ~c"application/json", Jason.encode!(body)}
+    request = {String.to_charlist(url), [], ~C"application/json", Jason.encode!(body)}
     :httpc.request(:post, request, [timeout: 5_000], [])
   end
 end

@@ -1,3 +1,5 @@
+# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
+# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.Alert.MuteTest do
   @moduledoc "Task 23.3: the Dispatcher honours mutes while detection continues (Req 30.1)."
   use ExUnit.Case, async: true

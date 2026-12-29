@@ -48,6 +48,8 @@ defmodule Autoangel.Alert.BannedWordsTest do
     assert offenders == [], "banned wording in templates: #{inspect(offenders)}"
   end
 
+  # Checks that the template source files exist; the scan tests above depend on it.
+  # credo:disable-for-next-line Jump.CredoChecks.VacuousTest
   test "the sources list points at real files" do
     for rel <- @sources, do: assert(File.exists?(Path.join(@root, rel)), rel)
   end

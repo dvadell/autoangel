@@ -28,7 +28,7 @@ defmodule AutoangelTsdb.CompressionIntegrationTest do
   @day 86_400_000
 
   setup do
-    with {:ok, socket} <- :gen_tcp.connect(~c"127.0.0.1", @port, [], 1_000),
+    with {:ok, socket} <- :gen_tcp.connect(~C"127.0.0.1", @port, [], 1_000),
          :ok <- :gen_tcp.close(socket),
          schema = "aa_cmp_#{System.system_time(:microsecond)}_#{:erlang.phash2(make_ref())}",
          {:ok, admin} <- Postgrex.start_link(@base) do
@@ -81,7 +81,7 @@ defmodule AutoangelTsdb.CompressionIntegrationTest do
       assert ["3 days"] == policies(conn, schema)
 
       assert :ok = Compression.apply_policy(conn, %{compression: %{age: 7_200}})
-      assert ["02:00:00"] == policies(conn, schema) or ["2 hours"] == policies(conn, schema)
+      assert policies(conn, schema) in [["02:00:00"], ["2 hours"]]
     end)
   end
 
@@ -151,7 +151,7 @@ defmodule AutoangelTsdb.CompressionIntegrationTest do
 
       read = fn -> AutoangelTsdb.read_range(conn, [id], start - 1, now + 1) end
       assert {:ok, before} = read.()
-      assert length(before) == 600
+      assert Enum.count(before) == 600
 
       {:ok, %{rows: rows}} =
         Postgrex.query(

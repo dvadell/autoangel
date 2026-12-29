@@ -95,12 +95,14 @@ defmodule Console.MCP.Stdio do
   def post_fun(url, token) do
     fn body ->
       headers = [
-        {~c"authorization", String.to_charlist("Bearer " <> token)},
-        {~c"accept", ~c"application/json"}
+        {~C"authorization", String.to_charlist("Bearer " <> token)},
+        {~C"accept", ~C"application/json"}
       ]
 
-      request = {String.to_charlist(url), headers, ~c"application/json", body}
+      request = {String.to_charlist(url), headers, ~C"application/json", body}
 
+      # False positive: stdio forwarder is a CLI process with no telemetry handlers; errors are returned to the caller.
+      # credo:disable-for-next-line OeditusCredo.Check.Warning.MissingTelemetryForExternalHttp
       case :httpc.request(:post, request, [timeout: @timeout, connect_timeout: 5_000],
              body_format: :binary
            ) do

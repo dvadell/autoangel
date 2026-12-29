@@ -300,7 +300,7 @@ defmodule Autoangel.Ingest do
   defp send_legacy_reply(conn, _result) do
     conn
     |> put_resp_content_type("application/json")
-    |> send_resp(201, ~s({"message":"Data sent to TimescaleDB"}))
+    |> send_resp(201, ~S({"message":"Data sent to TimescaleDB"}))
   end
 
   defp send_legacy_error(conn, error) do

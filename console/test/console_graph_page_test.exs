@@ -69,7 +69,7 @@ defmodule Console.GraphPageTest do
 
     assert html =~ "<h1>queue_depth</h1>"
     assert html =~ "No events."
-    refute html =~ ~s(id="notes")
+    refute html =~ ~S(id="notes")
   end
 
   test "saving the form sends the title and notes to the Engine and shows them", %{conn: conn} do
@@ -88,7 +88,7 @@ defmodule Console.GraphPageTest do
     assert html =~ "<h1>Broker queue</h1>"
     assert html =~ "New note"
     assert html =~ "Saved."
-    refute html =~ ~s(id="graph-form")
+    refute html =~ ~S(id="graph-form")
   end
 
   test "a refused save keeps the form and says why", %{conn: conn} do
@@ -104,7 +104,7 @@ defmodule Console.GraphPageTest do
     html = view |> form("#graph-form", %{"title" => "x", "notes" => ""}) |> render_submit()
 
     assert html =~ "Not saved: the Engine refused the title."
-    assert html =~ ~s(id="graph-form")
+    assert html =~ ~S(id="graph-form")
   end
 
   test "live updates redraw the chart until paused", %{conn: conn} do
@@ -112,14 +112,14 @@ defmodule Console.GraphPageTest do
     assert has_element?(view, "#chart")
 
     send(view.pid, :tick)
-    assert render(view) =~ ~s(id="chart-1")
+    assert render(view) =~ ~S(id="chart-1")
 
     view |> element("#play-toggle") |> render_click()
     assert render(view) =~ "play live"
 
     send(view.pid, :tick)
-    assert render(view) =~ ~s(id="chart-1")
-    refute render(view) =~ ~s(id="chart-2")
+    assert render(view) =~ ~S(id="chart-1")
+    refute render(view) =~ ~S(id="chart-2")
   end
 
   test "the fullscreen button is on the chart", %{conn: conn} do

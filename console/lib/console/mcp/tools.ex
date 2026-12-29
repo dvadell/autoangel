@@ -44,8 +44,8 @@ defmodule Console.MCP.Tools do
   @spec point_cap() :: 500
   def point_cap, do: @point_cap
 
-  @read_tools ~w(list_anomalies explain_anomaly query_series list_series)
-  @write_tools ~w(give_feedback)
+  @read_tools ~W(list_anomalies explain_anomaly query_series list_series)
+  @write_tools ~W(give_feedback)
 
   @doc "True when the write tool is offered."
   @spec write_tools?() :: boolean()
@@ -418,10 +418,7 @@ defmodule Console.MCP.Tools do
   defp parse_text(_value), do: :error
 
   defp parse_uuid(value) when is_binary(value) do
-    case Ecto.UUID.cast(value) do
-      {:ok, uuid} -> {:ok, uuid}
-      :error -> :error
-    end
+    Ecto.UUID.cast(value)
   end
 
   defp parse_uuid(_value), do: :error

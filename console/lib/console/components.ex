@@ -524,7 +524,7 @@ defmodule Console.Components do
     values
     |> Enum.with_index()
     |> Enum.map_join(" ", fn {v, i} ->
-      x = if length(values) == 1, do: width / 2, else: i / last * (width - 2 * pad) + pad
+      x = if match?([_], values), do: width / 2, else: i / last * (width - 2 * pad) + pad
       y = height - pad - (v - lo) / span * (height - 2 * pad)
       "#{Float.round(x * 1.0, 1)},#{Float.round(y * 1.0, 1)}"
     end)

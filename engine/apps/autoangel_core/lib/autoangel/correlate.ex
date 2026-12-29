@@ -94,6 +94,8 @@ defmodule Autoangel.Correlate do
 
   @spec start_link([option()]) :: GenServer.on_start()
   def start_link(opts \\ []),
+    # Standard child start function: the process is started by its supervisor through child_spec.
+    # credo:disable-for-next-line Credo.Check.Extra.NoUnsupervisedProcesses
     do: GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name, __MODULE__))
 
   @doc "Adds stored co-occurrence counts (`{{min_key, max_key}, count}`) to the pair table."

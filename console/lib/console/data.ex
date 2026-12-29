@@ -126,6 +126,8 @@ defmodule Console.Data.Repo do
     names = series |> Enum.map(& &1.name) |> Enum.uniq()
 
     Query.graph_meta(names, bounds(now, now))
+    # False positive: graph_meta selects plain columns; there are no associations to preload.
+    # credo:disable-for-next-line OeditusCredo.Check.Warning.MissingPreload
     |> Repo.all()
     |> Map.new(
       &{&1.name, Map.take(&1, [:title, :notes, :units, :graph_type, :min_value, :max_value])}
@@ -145,7 +147,12 @@ defmodule Console.Data.Repo do
         end
 
       events =
-        name |> Query.graph_events(limit, b) |> Repo.all() |> Enum.map(&Map.take(&1, [:text, :ts]))
+        name
+        |> Query.graph_events(limit, b)
+        # False positive: graph_events selects plain columns; there are no associations to preload.
+        # credo:disable-for-next-line OeditusCredo.Check.Warning.MissingPreload
+        |> Repo.all()
+        |> Enum.map(&Map.take(&1, [:text, :ts]))
 
       %{meta: meta, events: events}
     end)

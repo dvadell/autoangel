@@ -7,6 +7,11 @@ defmodule Autoangel.Kernel.ScoringTest do
 
   defp initial_state, do: State.encode(State.new())
 
+  defp close?(a, b), do: a == b or (is_float(a) and is_float(b) and abs(a - b) < 1.0e-10)
+
+  defp valid_longterm?(nil), do: true
+  defp valid_longterm?(longterm), do: is_list(longterm.blocks)
+
   test "scores against the previous window and returns an explanation" do
     assert {:ok, state, [first, second]} =
              ScoringElixir.score(initial_state(), [{1_000, 10.0, :gauge}, {2_000, 10.0, :gauge}])
@@ -366,23 +371,17 @@ defmodule Autoangel.Kernel.ScoringTest do
         assert result.ts == expected_result.ts
         assert result.observed == expected_result.observed
 
-        assert result.score == expected_result.score or
-                 (is_float(result.score) and is_float(expected_result.score) and
-                    abs(result.score - expected_result.score) < 1.0e-10)
+        assert close?(result.score, expected_result.score)
 
-        assert result.lower == expected_result.lower or
-                 (is_float(result.lower) and is_float(expected_result.lower) and
-                    abs(result.lower - expected_result.lower) < 1.0e-10)
+        assert close?(result.lower, expected_result.lower)
 
-        assert result.upper == expected_result.upper or
-                 (is_float(result.upper) and is_float(expected_result.upper) and
-                    abs(result.upper - expected_result.upper) < 1.0e-10)
+        assert close?(result.upper, expected_result.upper)
       end)
 
       assert {:ok, decoded} = State.decode(state_bin)
       assert decoded.window == expected_window
       # The long-term reference holds every scored value (bounded by its window).
-      assert decoded.longterm == nil or is_list(decoded.longterm.blocks)
+      assert valid_longterm?(decoded.longterm)
 
       assert byte_size(state_bin) <=
                byte_size(

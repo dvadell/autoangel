@@ -47,7 +47,7 @@ defmodule Console.ViewsPropertyTest do
 
   # Feature: v1, Property 54: Series search is case-sensitive substring matching
   property "a Series matches exactly when the term is inside its name, a label name or value" do
-    alphabet = Enum.map(~c"abAB_1", &<<&1>>)
+    alphabet = Enum.map(~C"abAB_1", &<<&1>>)
     word = map(list_of(member_of(alphabet), max_length: 6), &Enum.join/1)
 
     check all(

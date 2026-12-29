@@ -1,3 +1,5 @@
+# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
+# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.Storage.WriterFifoRetryPropertyBackend do
   @moduledoc """
   A scripted storage backend used only by the FIFO/retry property test.
@@ -477,7 +479,7 @@ defmodule Autoangel.Storage.WriterFifoRetryPropertyTest do
       # Every batch is same-kind (no batch mixes :sample and :series).
       Enum.each(written, fn batch ->
         kinds = batch |> Enum.map(& &1.kind) |> Enum.uniq()
-        assert length(kinds) == 1, "a batch must not mix item kinds"
+        assert Enum.count(kinds) == 1, "a batch must not mix item kinds"
       end)
 
       # Boundaries fall exactly where the kind changes, FIFO order preserved.

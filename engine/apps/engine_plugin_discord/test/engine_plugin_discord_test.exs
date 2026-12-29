@@ -41,7 +41,7 @@ defmodule EnginePluginDiscordTest do
   defp client(status, test) do
     fn url, headers, body ->
       send(test, {:sent, url, headers, body})
-      {:ok, {{~c"HTTP/1.1", status, ~c"X"}, [], ~c"ok"}}
+      {:ok, {{~C"HTTP/1.1", status, ~C"X"}, [], ~C"ok"}}
     end
   end
 
@@ -87,7 +87,7 @@ defmodule EnginePluginDiscordTest do
 
   test "a network error is retryable and does not leak the URL" do
     failing = fn _url, _headers, _body ->
-      {:error, {:failed_connect, [{:to_address, {~c"discord.com", 443}}]}}
+      {:error, {:failed_connect, [{:to_address, {~C"discord.com", 443}}]}}
     end
 
     assert {:retryable, {:http_error, reason}} =

@@ -188,9 +188,10 @@ defmodule Autoangel.Kernel.Scoring do
     end
 
     # Robust noise level from successive differences, in the same units as a MAD.
-    defp step_noise(window) when length(window) < 3, do: 0.0
+    defp step_noise([_, _, _ | _] = window), do: step_noise_of(window)
+    defp step_noise(_window), do: 0.0
 
-    defp step_noise(window) do
+    defp step_noise_of(window) do
       diffs =
         window
         |> Enum.chunk_every(2, 1, :discard)
@@ -315,9 +316,10 @@ defmodule Autoangel.Kernel.Scoring do
 
     # Like `step_noise/1`, but around the segment's own slope: on a steady climb
     # every step is about the same, so the steps alone say nothing about noise.
-    defp slope_noise(segment) when length(segment) < 3, do: 0.0
+    defp slope_noise([_, _, _ | _] = segment), do: slope_noise_of(segment)
+    defp slope_noise(_segment), do: 0.0
 
-    defp slope_noise(segment) do
+    defp slope_noise_of(segment) do
       diffs =
         segment
         |> Enum.chunk_every(2, 1, :discard)
@@ -506,9 +508,10 @@ defmodule Autoangel.Kernel.Scoring do
     end
 
     # Coefficient of variation of the recent spacings; `nil` with fewer than four.
-    defp spacing_cv(values) when length(values) < 4, do: nil
+    defp spacing_cv([_, _, _, _ | _] = values), do: spacing_cv_of(values)
+    defp spacing_cv(_values), do: nil
 
-    defp spacing_cv(values) do
+    defp spacing_cv_of(values) do
       mean = Enum.sum(values) / length(values)
 
       if mean <= 0 do

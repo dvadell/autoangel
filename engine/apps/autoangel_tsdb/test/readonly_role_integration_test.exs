@@ -24,7 +24,7 @@ defmodule AutoangelTsdb.ReadonlyRoleIntegrationTest do
   @login "aa_ro_test_login"
 
   setup_all do
-    case :gen_tcp.connect(~c"127.0.0.1", @port, [], 1_000) do
+    case :gen_tcp.connect(~C"127.0.0.1", @port, [], 1_000) do
       {:ok, s} ->
         :gen_tcp.close(s)
         {:ok, admin} = Postgrex.start_link(@base)

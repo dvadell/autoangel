@@ -145,7 +145,7 @@ defmodule AutoangelReplay.Inject do
     room = div(to - from, 2)
     {width, rng} = width(type, room, rng)
 
-    if length(samples) < 10 or room < min_width(type) or to > length(samples) do
+    if Enum.count_until(samples, 10) < 10 or room < min_width(type) or to > length(samples) do
       {:skip, rng}
     else
       {start_i, rng} = uniform_int(from, from + room - width, rng)

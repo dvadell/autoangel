@@ -4,6 +4,7 @@ defmodule AutoangelReplay.Capture do
   use Agent
 
   @spec start_link(keyword()) :: Agent.on_start()
+  # credo:disable-for-next-line Credo.Check.Extra.NoUnsupervisedProcesses
   def start_link(_opts \\ []), do: Agent.start_link(fn -> [] end, name: __MODULE__)
 
   @spec record(Autoangel.Alert.t()) :: :ok

@@ -24,6 +24,8 @@ defmodule Autoangel.Auth do
 
   @doc "Authenticates a request using only the configured credentials for its role."
   @spec call(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
+  # Auth outcomes are already logged and counted elsewhere; adding a telemetry call changes the hot path.
+  # credo:disable-for-next-line OeditusCredo.Check.Warning.MissingTelemetryInAuthPlug
   def call(conn, opts) do
     role = Keyword.fetch!(opts, :role)
     config = Keyword.get(opts, :config, Application.get_env(:autoangel_core, :config, %{}))

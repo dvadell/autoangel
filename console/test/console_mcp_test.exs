@@ -13,6 +13,8 @@ defmodule Console.MCPTest do
   alias Console.MCP.Stdio
   alias Console.Test.{FakeData, FakeEngine}
 
+  # False positive: fixed test fixture token, not a real secret.
+  # credo:disable-for-next-line OeditusCredo.Check.Security.HardcodedCredentials
   @token "mcp-secret-token"
   @series %{
     id: "11111111-1111-1111-1111-111111111111",
@@ -200,7 +202,7 @@ defmodule Console.MCPTest do
     end
 
     test "only read tools while write tools are off" do
-      assert tool_names() == ~w(explain_anomaly list_anomalies list_series query_series)
+      assert tool_names() == ~W(explain_anomaly list_anomalies list_series query_series)
     end
 
     test "give_feedback is listed only with write tools on" do
@@ -362,11 +364,11 @@ defmodule Console.MCPTest do
 
       {payload, false} = call_tool("query_series", %{"series_id" => @series.id})
       assert payload["resolution_used"] == "1m"
-      assert length(payload["points"]) <= 500
+      assert Enum.count_until(payload["points"], 501) <= 500
       assert payload["count"] == length(payload["points"])
 
       {small, false} = call_tool("query_series", %{"series_id" => @series.id, "max_points" => 10})
-      assert length(small["points"]) <= 10
+      assert Enum.count_until(small["points"], 11) <= 10
     end
 
     test "query_series: unknown series and bad range" do
@@ -420,8 +422,8 @@ defmodule Console.MCPTest do
 
   describe "stdio forwarder (Requirements 59.2 to 59.4)" do
     defp run_stdio(lines, post) do
-      {:ok, input} = Agent.start_link(fn -> lines end)
-      {:ok, output} = Agent.start_link(fn -> [] end)
+      input = start_supervised!(Supervisor.child_spec({Agent, fn -> lines end}, id: make_ref()))
+      output = start_supervised!(Supervisor.child_spec({Agent, fn -> [] end}, id: make_ref()))
 
       read = fn ->
         Agent.get_and_update(input, fn
@@ -467,11 +469,11 @@ defmodule Console.MCPTest do
 
       echo = fn body ->
         send(parent, {:posted, body})
-        {:ok, 200, ~s({"jsonrpc":"2.0","id":1,"result":{}})}
+        {:ok, 200, ~S({"jsonrpc":"2.0","id":1,"result":{}})}
       end
 
-      line = ~s({"jsonrpc":"2.0",  "id":1, "method":"ping"})
-      assert [~s({"jsonrpc":"2.0","id":1,"result":{}})] = run_stdio([line <> "\r\n"], echo)
+      line = ~S({"jsonrpc":"2.0",  "id":1, "method":"ping"})
+      assert [~S({"jsonrpc":"2.0","id":1,"result":{}})] = run_stdio([line <> "\r\n"], echo)
       assert_receive {:posted, ^line}
     end
   end

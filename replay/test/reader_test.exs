@@ -6,7 +6,9 @@ defmodule AutoangelReplay.ReaderTest do
 
   defp write(ext, contents) do
     path = Path.join(System.tmp_dir!(), "reader-#{System.unique_integer([:positive])}#{ext}")
+    # credo:disable-for-next-line OeditusCredo.Check.Security.PathTraversal
     File.write!(path, contents)
+    # credo:disable-for-next-line OeditusCredo.Check.Security.PathTraversal
     on_exit(fn -> File.rm(path) end)
     path
   end
@@ -43,7 +45,7 @@ defmodule AutoangelReplay.ReaderTest do
       path =
         write(".csv", ~S(series,timestamp_ms,value) <> "\n" <> ~S("m{p=""a\""b""}",1,1) <> "\n")
 
-      assert {:ok, [%Series{labels: %{"p" => ~s(a"b)}}]} = Reader.read(path)
+      assert {:ok, [%Series{labels: %{"p" => ~S(a"b)}}]} = Reader.read(path)
     end
 
     test "a bad header, row, selector or value is reported as unreadable" do
@@ -93,7 +95,7 @@ defmodule AutoangelReplay.ReaderTest do
           ])
         )
 
-      assert {:error, {:empty_series, ~s(load{host="a"})}} = Reader.read(path)
+      assert {:error, {:empty_series, ~S(load{host="a"})}} = Reader.read(path)
     end
 
     test "an empty result has no Series" do

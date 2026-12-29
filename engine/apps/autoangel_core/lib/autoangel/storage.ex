@@ -109,7 +109,8 @@ defmodule Autoangel.Storage do
   defp configured_backends(backend) when is_binary(backend), do: {:ok, [backend]}
   defp configured_backends(_backend), do: {:error, :invalid_backend}
 
-  defp validate_backend_count(backends) when length(backends) <= 1, do: :ok
+  defp validate_backend_count([]), do: :ok
+  defp validate_backend_count([_single]), do: :ok
   defp validate_backend_count(_backends), do: {:error, :multiple_backends}
 
   defp resolve_backend(nil), do: {:ok, :none}

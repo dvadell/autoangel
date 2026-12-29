@@ -6,6 +6,8 @@ defmodule Autoangel.HTTP.GraphUpdateTest do
 
   alias Autoangel.HTTP.Control
 
+  # Test-only fixture token, not a real credential.
+  # credo:disable-for-next-line OeditusCredo.Check.Security.HardcodedCredentials
   @token "control-token"
   @config %{control_api: %{token: @token}}
 

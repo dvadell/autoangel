@@ -32,7 +32,7 @@ defmodule AutoangelTsdb.RetentionTest do
                query: query
              )
 
-    assert length(results) == 10
+    assert Enum.count(results) == 10
     assert_receive {:query, "SELECT remove_retention_policy('samples', if_exists => TRUE)"}
     assert Enum.any?(results, fn {name, _} -> name == :add_hour_refresh end)
 

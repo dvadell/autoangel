@@ -23,7 +23,7 @@ defmodule Autoangel.Exposition do
 
   @name ~r/^[a-zA-Z_:][a-zA-Z0-9_:]*$/
   @label_name ~r/^[a-zA-Z_][a-zA-Z0-9_]*$/
-  @types ~w(counter gauge histogram summary untyped)a
+  @types ~W(counter gauge histogram summary untyped)a
 
   @spec parse(binary()) ::
           {:ok, [Family.t()]} | {:error, %{line: pos_integer(), reason: String.t()}}
@@ -252,11 +252,11 @@ defmodule Autoangel.Exposition do
          true <- String.valid?(decoded) do
       cond do
         rest == "" ->
-          {:ok, [{name, decoded} | acc] |> Enum.reverse()}
+          {:ok, Enum.reverse([{name, decoded} | acc])}
 
         String.starts_with?(rest, ",") ->
           label_pairs(
-            binary_part(rest, 1, byte_size(rest) - 1) |> String.trim_leading(),
+            String.trim_leading(binary_part(rest, 1, byte_size(rest) - 1)),
             [{name, decoded} | acc],
             true
           )

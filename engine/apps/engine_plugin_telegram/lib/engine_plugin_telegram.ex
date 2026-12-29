@@ -73,7 +73,7 @@ defmodule EnginePluginTelegram do
       |> maybe_add_buttons(alert)
       |> encode_object()
 
-    headers = [{~c"content-type", ~c"application/json"}]
+    headers = [{~C"content-type", ~C"application/json"}]
     timeout = Map.get(config, :timeout, @default_timeout)
 
     case Map.get(config, :http_client) do
@@ -85,7 +85,7 @@ defmodule EnginePluginTelegram do
 
         :httpc.request(
           :post,
-          {String.to_charlist(url), headers, ~c"application/json", body},
+          {String.to_charlist(url), headers, ~C"application/json", body},
           [timeout: timeout],
           []
         )
@@ -115,8 +115,7 @@ defmodule EnginePluginTelegram do
 
   defp maybe_add_buttons(body, alert) do
     incident_id =
-      Map.get(alert, :incident_id) || Map.get(alert, "incident_id") ||
-        Map.get(alert, :anomaly_id) || Map.get(alert, "anomaly_id")
+      Enum.find_value([:incident_id, "incident_id", :anomaly_id, "anomaly_id"], &Map.get(alert, &1))
 
     if is_nil(incident_id) do
       body

@@ -82,7 +82,9 @@ defmodule AutoangelReplay.RunTest do
         ~s("load{host=""a""}",#{t},#{100.0 + 20.0 * :math.sin(2 * :math.pi() * rem(t, day) / day)})
       end
 
+    # credo:disable-for-next-line OeditusCredo.Check.Security.PathTraversal
     File.write!(path, Enum.join(["series,timestamp_ms,value" | rows], "\n"))
+    # credo:disable-for-next-line OeditusCredo.Check.Security.PathTraversal
     on_exit(fn -> File.rm(path) end)
 
     assert {:ok, %{labels: labels, report: report}} = AutoangelReplay.replay([path], 9)

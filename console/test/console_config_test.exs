@@ -109,7 +109,7 @@ defmodule Console.ConfigTest do
                })
              )
 
-    assert length(problems) == 4
+    assert [_, _, _, _] = problems
   end
 
   test "TLS is optional and needs both existing files" do

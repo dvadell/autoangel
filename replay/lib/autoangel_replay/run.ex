@@ -221,10 +221,10 @@ defmodule AutoangelReplay.Run do
 
   defp push({port, token}, group) do
     body = Enum.map_join(group, "", fn {ts, s, v} -> "#{Series.display(s)} #{value(v)} #{ts}\n" end)
-    url = ~c"http://127.0.0.1:#{port}/api/v1/push"
-    headers = [{~c"authorization", String.to_charlist("Bearer " <> token)}]
+    url = String.to_charlist("http://127.0.0.1:#{port}/api/v1/push")
+    headers = [{~C"authorization", String.to_charlist("Bearer " <> token)}]
 
-    case :httpc.request(:post, {url, headers, ~c"text/plain", body}, [timeout: 30_000], []) do
+    case :httpc.request(:post, {url, headers, ~C"text/plain", body}, [timeout: 30_000], []) do
       {:ok, {{_, status, _}, _, _}} when status in 200..299 -> :ok
       other -> raise "replay push failed: #{inspect(other)}"
     end

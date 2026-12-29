@@ -37,9 +37,9 @@ defmodule Console.MetricRelay do
   defp forward(conn, url, body) do
     headers =
       for value <- get_req_header(conn, "authorization"),
-          do: {~c"authorization", String.to_charlist(value)}
+          do: {~C"authorization", String.to_charlist(value)}
 
-    request = {String.to_charlist(url), headers, ~c"application/json", body}
+    request = {String.to_charlist(url), headers, ~C"application/json", body}
     options = [timeout: @timeout, connect_timeout: @timeout]
 
     case :httpc.request(:post, request, options, body_format: :binary) do
@@ -51,13 +51,13 @@ defmodule Console.MetricRelay do
       {:error, _reason} ->
         conn
         |> put_resp_content_type("application/json")
-        |> send_resp(502, ~s({"error":"the Engine could not be reached"}))
+        |> send_resp(502, ~S({"error":"the Engine could not be reached"}))
     end
   end
 
   defp content_type(headers) do
     Enum.find_value(headers, "text/plain", fn {name, value} ->
-      if :string.lowercase(name) == ~c"content-type", do: List.to_string(value)
+      if :string.lowercase(name) == ~C"content-type", do: List.to_string(value)
     end)
   end
 end

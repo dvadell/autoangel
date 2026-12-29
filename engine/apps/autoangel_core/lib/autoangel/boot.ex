@@ -6,6 +6,8 @@ defmodule Autoangel.Boot do
   @spec start_link(keyword()) :: Agent.on_start()
   def start_link(_opts \\ []) do
     :persistent_term.put(@key, :starting)
+    # Standard child start function: the process is started by its supervisor through child_spec.
+    # credo:disable-for-next-line Credo.Check.Extra.NoUnsupervisedProcesses
     Agent.start_link(fn -> :starting end, name: __MODULE__)
   end
 

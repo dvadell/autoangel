@@ -291,7 +291,6 @@ defmodule Autoangel.CorruptCheckpointPropertyTest do
     assert Process.alive?(pid)
 
     intact = Worker.series(pid, intact_key)
-    assert intact != nil
     assert Map.get(intact.meta, :status) == :healthy
     assert intact.kernel_state == valid_state
 
@@ -304,7 +303,6 @@ defmodule Autoangel.CorruptCheckpointPropertyTest do
     # A dropped series starts fresh in :learning on its first sample.
     Worker.enqueue(pid, [fresh_sample(corrupt_state_key)])
     fresh = Worker.series(pid, corrupt_state_key)
-    assert fresh != nil
     assert Map.get(fresh.meta, :status) == :learning
   end
 end

@@ -1,3 +1,5 @@
+# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
+# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.Test.FakeHttpServer do
   @moduledoc """
   A tiny real HTTP server on a random loopback port for plugin tests. It answers

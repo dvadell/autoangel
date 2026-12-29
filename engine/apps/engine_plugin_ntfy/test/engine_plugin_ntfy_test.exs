@@ -41,7 +41,7 @@ defmodule EnginePluginNtfyTest do
   defp client(status, test) do
     fn url, headers, body ->
       send(test, {:sent, url, headers, body})
-      {:ok, {{~c"HTTP/1.1", status, ~c"X"}, [], ~c"ok"}}
+      {:ok, {{~C"HTTP/1.1", status, ~C"X"}, [], ~C"ok"}}
     end
   end
 

@@ -1,3 +1,5 @@
+# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
+# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.HTTP.FeedbackEndpointTest do
   @moduledoc "POST /api/v1/feedback (Requirements 30.3, 30.4, 30.6, 30.7, 30.8, 45.4)."
   use ExUnit.Case, async: false

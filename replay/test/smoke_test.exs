@@ -7,11 +7,13 @@ defmodule AutoangelReplay.SmokeTest do
   test "a CSV file is read and every anomaly type is injected deterministically" do
     path = Path.join(System.tmp_dir!(), "replay-smoke-#{System.unique_integer([:positive])}.csv")
     rows = for i <- 0..199, do: ~s("cpu{host=""a""}",#{i * 60_000},#{10 + rem(i, 5)})
+    # credo:disable-for-next-line OeditusCredo.Check.Security.PathTraversal
     File.write!(path, Enum.join(["series,timestamp_ms,value" | rows], "\n"))
+    # credo:disable-for-next-line OeditusCredo.Check.Security.PathTraversal
     on_exit(fn -> File.rm(path) end)
 
     assert {:ok, [%Series{name: "cpu", labels: %{"host" => "a"}} = s]} = Reader.read(path)
-    assert length(s.samples) == 200
+    assert Enum.count(s.samples) == 200
 
     assert {:ok, {out, labels}} = Inject.run([s], 42)
     assert Enum.sort(Enum.map(labels, & &1.type)) == Enum.sort(Inject.types())
@@ -43,7 +45,7 @@ defmodule AutoangelReplay.SmokeTest do
     long = Series.new("long", %{}, for(i <- 0..199, do: {i * 1_000, 1.0 * rem(i, 7)}))
     assert {:error, {:insufficient_capacity, 150, 15}} = Inject.run([long], 1, per_type: 30)
     assert {:ok, {_out, labels}} = Inject.run([long], 1, per_type: 3)
-    assert length(labels) == 15
+    assert Enum.count(labels) == 15
     assert_raise ArgumentError, ~r/:per_type/, fn -> Inject.run([long], 1, per_type: 0) end
   end
 end

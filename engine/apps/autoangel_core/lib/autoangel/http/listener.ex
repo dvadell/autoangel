@@ -124,6 +124,8 @@ defmodule Autoangel.HTTP.Listener do
   defp validate_pem_file(path, field) do
     expected = if field == :cert_file, do: :certificate, else: :private_key
 
+    # The path is the operator-configured TLS file, never request input.
+    # credo:disable-for-next-line OeditusCredo.Check.Security.PathTraversal
     with {:ok, contents} <- File.read(path),
          entries when entries != [] <- :public_key.pem_decode(contents),
          true <- Enum.any?(entries, &pem_entry_valid?(&1, expected)) do
@@ -171,6 +173,8 @@ defmodule Autoangel.HTTP.AuthenticatedIngest do
   def init(opts), do: Autoangel.Auth.init(Keyword.put(opts, :role, :ingest))
 
   @spec call(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
+  # This plug only delegates to Autoangel.Auth and answers 404; it makes no auth decision itself.
+  # credo:disable-for-next-line OeditusCredo.Check.Warning.MissingTelemetryInAuthPlug
   def call(conn, opts) do
     conn = Ingest.call(conn, opts)
 

@@ -38,6 +38,8 @@ defmodule Autoangel.Ingest.IngestStatusAndTlsTest do
   alias Autoangel.SeriesRegistry
   alias Autoangel.Workers.Worker
 
+  # Test-only fixture token, not a real credential.
+  # credo:disable-for-next-line OeditusCredo.Check.Security.HardcodedCredentials
   @token "ingest-token-11-9"
   @config %{ingest: %{token: Secret.new(@token)}}
 
@@ -236,7 +238,7 @@ defmodule Autoangel.Ingest.IngestStatusAndTlsTest do
     result = HTTPIngest.call(conn, opts(worker_fun: fn _ -> self() end))
 
     assert result.status == 202
-    assert result.resp_body == ~s({"accepted":1,"rejected_cardinality":0})
+    assert result.resp_body == ~S({"accepted":1,"rejected_cardinality":0})
     assert get_resp_header(result, "content-type") == ["application/json; charset=utf-8"]
   end
 
@@ -325,7 +327,6 @@ defmodule Autoangel.Ingest.IngestStatusAndTlsTest do
   # the test process so `{:samples, _}` casts are observable (and their absence
   # assertable via `refute_receive/1`).
   defp opts(extra \\ []) do
-    [config: @config, storage_writer: self()]
-    |> Keyword.merge(extra)
+    Keyword.merge([config: @config, storage_writer: self()], extra)
   end
 end

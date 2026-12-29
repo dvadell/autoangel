@@ -77,6 +77,8 @@ defmodule Autoangel.Alert.PolicyMembershipPropertyTest do
       entry.open? -> {model, :suppressed}
       # Policy's cooldown_active? uses strictly-greater-than `now`.
       entry.cooldown_until > now -> {model, :suppressed}
+      # The model is a plain map, not an Ecto schema.
+      # credo:disable-for-next-line OeditusCredo.Check.Warning.DirectStructUpdate
       true -> {Map.put(model, key, %{entry | open?: true, open_id: open_id}), :opened}
     end
   end
@@ -88,6 +90,8 @@ defmodule Autoangel.Alert.PolicyMembershipPropertyTest do
     case Map.get(model, key) do
       %{open?: true, open_id: open_id} = entry ->
         updated = %{entry | open?: false, open_id: nil, cooldown_until: now + @cooldown_ms}
+        # The model is a plain map, not an Ecto schema.
+        # credo:disable-for-next-line OeditusCredo.Check.Warning.DirectStructUpdate
         {Map.put(model, key, updated), :closed, open_id}
 
       _ ->

@@ -78,7 +78,7 @@ defmodule Autoangel.HTTP.Control do
          {:ok, %{} = request} <- decode(body),
          {:ok, key, series} <- series_key(request),
          {:ok, call} <- inspect_call(what, request) do
-      conn |> answer_inspect(run_inspect(opts, key, call), what, series)
+      answer_inspect(conn, run_inspect(opts, key, call), what, series)
     else
       false -> json(conn, 503, %{"error" => "engine starting"})
       {:too_large, conn} -> json(conn, 413, %{"error" => "body too large"})

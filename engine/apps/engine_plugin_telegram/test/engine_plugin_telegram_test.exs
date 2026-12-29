@@ -23,7 +23,7 @@ defmodule EnginePluginTelegramTest do
 
     client = fn url, body ->
       send(parent, {:request, url, body})
-      {:ok, {{~c"HTTP/1.1", 200, ~c"OK"}, [], ~c"{}"}}
+      {:ok, {{~C"HTTP/1.1", 200, ~C"OK"}, [], ~C"{}"}}
     end
 
     alert = %{metric_name: "job_failures", incident_id: "inc-1", score: 88}
@@ -31,9 +31,9 @@ defmodule EnginePluginTelegramTest do
 
     assert :ok = EnginePluginTelegram.deliver(alert, config)
     assert_receive {:request, "https://api.telegram.org/bottoken/sendMessage", body}
-    assert body =~ ~s("chat_id":"123")
-    assert body =~ ~s("callback_data":"m:inc-1")
-    assert body =~ ~s("callback_data":"n:inc-1")
+    assert body =~ ~S("chat_id":"123")
+    assert body =~ ~S("callback_data":"m:inc-1")
+    assert body =~ ~S("callback_data":"n:inc-1")
   end
 
   test "maps network errors to retryable outcomes" do
@@ -52,7 +52,7 @@ defmodule EnginePluginTelegramTest do
 
     client = fn _url, body ->
       send(parent, {:body, body})
-      {:ok, {{~c"HTTP/1.1", 200, ~c"OK"}, [], ~c"{}"}}
+      {:ok, {{~C"HTTP/1.1", 200, ~C"OK"}, [], ~C"{}"}}
     end
 
     alert = %Autoangel.Alert{

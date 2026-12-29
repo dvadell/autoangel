@@ -102,7 +102,7 @@ defmodule Autoangel.Detect.SeasonalityTest do
     end
 
     test "one cell per phase, seeded from the hourly means", %{cells: cells} do
-      assert length(cells) == 24
+      assert Enum.count(cells) == 24
       assert Enum.all?(cells, &(&1.n == 5))
       phase = Integer.mod(@base_hour + 6, 24)
       assert_in_delta Enum.at(cells, phase).med, 150.0, 1.0e-6
@@ -132,7 +132,7 @@ defmodule Autoangel.Detect.SeasonalityTest do
     test "a weekly period reports a weekly Baseline" do
       series = hours(168 * 3, &if(rem(div(&1, 24), 7) in [5, 6], do: 2.0, else: 10.0))
       {:install, 168, cells} = Seasonality.analyse(series)
-      assert length(cells) == 168
+      assert Enum.count(cells) == 168
       state = State.encode(State.new(kind: :gauge))
       {:ok, state} = Seasonality.install(state, 168, cells)
       ts = (@base_hour + 168 * 5 + 30) * @hour

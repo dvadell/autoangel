@@ -258,9 +258,9 @@ defmodule Autoangel.Workers.Property47ChunkingTest do
       whole = score(single_batch, samples)
 
       # Every Sample is for the one series, so the series must exist.
-      assert generated != nil
-      assert one_at_a_time != nil
-      assert whole != nil
+      assert %{} = generated
+      assert %{} = one_at_a_time
+      assert %{} = whole
 
       # The Worker made at least one kernel call for the series.
       assert generated_calls != []
@@ -274,7 +274,7 @@ defmodule Autoangel.Workers.Property47ChunkingTest do
       # 2. Real batching (47.7): with room to batch and enough samples, at least
       # one call must carry more than one sample.
       if max_batch > 1 and sample_count >= 2 do
-        assert Enum.any?(generated_calls, &(length(&1.batch_ts) > 1)),
+        assert Enum.any?(generated_calls, &(Enum.count(&1.batch_ts) > 1)),
                "max_batch=#{max_batch} with #{sample_count} samples produced only size-1 chunks"
       end
 
@@ -334,13 +334,11 @@ defmodule Autoangel.Workers.Property47ChunkingTest do
     {two, two_calls} = trace_score(2, samples)
     big = score(99, samples)
 
-    assert one != nil
-
     # The kernel sees the sorted timestamp sequence regardless of batch size.
     assert Enum.flat_map(two_calls, & &1.batch_ts) == [100, 200, 300, 400, 500]
     # max_batch=2 over five samples must produce at least one multi-sample call.
-    assert Enum.any?(two_calls, &(length(&1.batch_ts) > 1))
-    assert Enum.all?(two_calls, &(length(&1.batch_ts) <= 2))
+    assert Enum.any?(two_calls, &(Enum.count(&1.batch_ts) > 1))
+    assert Enum.all?(two_calls, &(Enum.count(&1.batch_ts) <= 2))
 
     # Concatenated per-sample results match strictly one-at-a-time scoring.
     assert Enum.flat_map(two_calls, & &1.results) == Enum.flat_map(one_calls, & &1.results)

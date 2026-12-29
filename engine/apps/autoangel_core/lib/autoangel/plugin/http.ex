@@ -69,6 +69,8 @@ defmodule Autoangel.Plugin.Http do
            Enum.map(headers, fn {k, v} -> {String.to_charlist(k), String.to_charlist(v)} end),
            content_type(headers), body}
 
+        # Plugin delivery outcomes are tracked by PluginRunner (retries and circuit breaker).
+        # credo:disable-for-next-line OeditusCredo.Check.Warning.MissingTelemetryForExternalHttp
         outcome(:httpc.request(:post, request, [timeout: timeout], []))
     end
   end
@@ -76,7 +78,7 @@ defmodule Autoangel.Plugin.Http do
   defp content_type(headers) do
     case Enum.find(headers, fn {name, _} -> String.downcase(name) == "content-type" end) do
       {_, value} -> String.to_charlist(value)
-      nil -> ~c"text/plain"
+      nil -> ~C"text/plain"
     end
   end
 

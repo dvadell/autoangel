@@ -138,7 +138,7 @@ defmodule Console.LiveTest do
       FakeData.put(fail: true)
       html = view |> element("#search") |> render_change(%{"q" => "cpu"})
       assert html =~ "Your search “cpu” is kept"
-      assert html =~ ~s(value="cpu")
+      assert html =~ ~S(value="cpu")
     end
   end
 
@@ -167,7 +167,7 @@ defmodule Console.LiveTest do
       assert has_element?(view, "#chart[data-tier=raw]")
       assert has_element?(view, "#chart .band")
       assert has_element?(view, "#chart .marker")
-      assert has_element?(view, ~s(#ranges a[aria-current=true]), "1h")
+      assert has_element?(view, ~S(#ranges a[aria-current=true]), "1h")
     end
 
     test "no-data, not-found and database-error states", %{conn: conn} do
@@ -249,7 +249,7 @@ defmodule Console.LiveTest do
     test "one Control_API request per press, aimed at the Series, with confirmation", %{conn: conn} do
       {:ok, view, _} = live(conn, "/series/#{@series.id}")
 
-      html = view |> element(~s(button[phx-value-action="mute"])) |> render_click()
+      html = view |> element(~S(button[phx-value-action="mute"])) |> render_click()
 
       assert_received {:feedback, "mute",
                        %{
@@ -262,7 +262,7 @@ defmodule Console.LiveTest do
       refute_received {:feedback, _, _}
       assert html =~ "Applied: mute."
 
-      view |> element(~s(button[phx-value-action="this is normal"])) |> render_click()
+      view |> element(~S(button[phx-value-action="this is normal"])) |> render_click()
       assert_received {:feedback, "this was normal", _}
     end
 
@@ -276,18 +276,18 @@ defmodule Console.LiveTest do
       a = anomaly([])
       FakeData.put(series: [@series], anomalies: [a], heartbeat: DateTime.utc_now())
       {:ok, view, _} = live(conn, "/anomalies/#{a.id}")
-      html = view |> element(~s(button[phx-value-action="mute"])) |> render_click()
+      html = view |> element(~S(button[phx-value-action="mute"])) |> render_click()
       assert html =~ "Not applied: the Engine refused the target."
     end
 
     test "buttons are disabled while readiness fails and come back after recovery", %{conn: conn} do
       FakeEngine.put(ready: false, test_pid: self())
       {:ok, view, _} = live(conn, "/series/#{@series.id}")
-      assert has_element?(view, ~s(button[phx-value-action="mute"][disabled]))
+      assert has_element?(view, ~S(button[phx-value-action="mute"][disabled]))
 
       FakeEngine.put(ready: true, test_pid: self())
       send(view.pid, :console_tick)
-      refute has_element?(view, ~s(button[phx-value-action="mute"][disabled]))
+      refute has_element?(view, ~S(button[phx-value-action="mute"][disabled]))
     end
 
     test "a press while not ready sends nothing", %{conn: conn} do

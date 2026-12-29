@@ -120,12 +120,12 @@ defmodule Console.EngineClient.HTTP do
     headers =
       case Application.get_env(:autoangel_console, :engine_token) do
         nil -> []
-        token -> [{~c"authorization", String.to_charlist("Bearer " <> token)}]
+        token -> [{~C"authorization", String.to_charlist("Bearer " <> token)}]
       end
 
     req =
       if method == :post,
-        do: {String.to_charlist(url), headers, ~c"application/json", body},
+        do: {String.to_charlist(url), headers, ~C"application/json", body},
         else: {String.to_charlist(url), headers}
 
     case :httpc.request(method, req, [timeout: @timeout, connect_timeout: @timeout],

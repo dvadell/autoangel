@@ -16,6 +16,8 @@ defmodule Autoangel.StateStore do
 
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts \\ []) do
+    # Standard child start function: the process is started by its supervisor through child_spec.
+    # credo:disable-for-next-line Credo.Check.Extra.NoUnsupervisedProcesses
     GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name, __MODULE__))
   end
 
@@ -77,8 +79,6 @@ defmodule Autoangel.StateStore do
          mutes when is_list(mutes) <- records(server, :mute),
          sensitivities when is_list(sensitivities) <- records(server, :sensitivity) do
       {:ok, %{incidents: incidents, mutes: mutes, sensitivities: sensitivities}}
-    else
-      {:error, reason} -> {:error, reason}
     end
   end
 

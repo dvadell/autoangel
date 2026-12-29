@@ -367,6 +367,8 @@ defmodule Autoangel.StateStoreUnitTest do
   end
 
   describe "43.3 mute and incident persistence ordering" do
+    # One round-trip scenario over a single store; splitting it would repeat the setup.
+    # credo:disable-for-next-line Jump.CredoChecks.TooManyAssertions
     test "records are durable immediately and returned in a stable, insertion-order-independent order" do
       path_a = tmp_path("order-a")
       path_b = tmp_path("order-b")

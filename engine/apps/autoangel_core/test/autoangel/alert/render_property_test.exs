@@ -1,3 +1,5 @@
+# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
+# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.Alert.RenderPropertyTest do
   @moduledoc """
   Property 32: alert rendering is complete and uses neutral wording

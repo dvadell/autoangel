@@ -158,7 +158,7 @@ defmodule Autoangel.Workers.WarmStartTest do
 
       state_bin = Worker.series(pid, @key).kernel_state
       {:ok, state} = State.decode(state_bin)
-      assert length(state.window) == 50
+      assert Enum.count(state.window) == 50
     end
 
     test "Samples arriving while warming are buffered and applied after history" do
@@ -178,7 +178,7 @@ defmodule Autoangel.Workers.WarmStartTest do
       entry = Worker.series(pid, @key)
       refute entry.meta.warming?
       {:ok, state} = State.decode(entry.kernel_state)
-      assert length(state.window) == 53
+      assert Enum.count(state.window) == 53
     end
 
     test "a read that is too slow starts the Series fresh with its buffered Samples" do
@@ -191,13 +191,13 @@ defmodule Autoangel.Workers.WarmStartTest do
       entry = Worker.series(pid, @key)
       refute entry.meta.warming?
       {:ok, state} = State.decode(entry.kernel_state)
-      assert length(state.window) == 2
+      assert Enum.count(state.window) == 2
 
       # The late history result is ignored.
       Process.sleep(500)
       settle(pid)
       {:ok, later} = State.decode(Worker.series(pid, @key).kernel_state)
-      assert length(later.window) == 2
+      assert Enum.count(later.window) == 2
     end
 
     test "a failed read starts the Series fresh" do
@@ -213,7 +213,7 @@ defmodule Autoangel.Workers.WarmStartTest do
       entry = Worker.series(pid, @key)
       refute entry.meta.warming?
       {:ok, state} = State.decode(entry.kernel_state)
-      assert length(state.window) == 1
+      assert Enum.count(state.window) == 1
     end
 
     test "without storage, a new Series is not warmed" do

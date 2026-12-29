@@ -92,9 +92,9 @@ defmodule Console.GraphsTest do
 
       assert html =~ "example_metric"
       assert html =~ ~s(href="/series/#{@ok.id}")
-      assert html =~ ~s(alt="OK")
-      assert html =~ ~s(alt="Not OK")
-      assert html =~ ~s(alt="No data")
+      assert html =~ ~S(alt="OK")
+      assert html =~ ~S(alt="Not OK")
+      assert html =~ ~S(alt="No data")
       assert html =~ "<polyline"
     end
 

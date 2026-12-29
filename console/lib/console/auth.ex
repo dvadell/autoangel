@@ -15,12 +15,14 @@ defmodule Console.Auth do
   import Plug.Conn
 
   @session_key "console_authenticated"
-  @realm ~s(Basic realm="Autoangel Console", charset="UTF-8")
+  @realm ~S(Basic realm="Autoangel Console", charset="UTF-8")
 
   @impl Plug
   def init(opts), do: opts
 
   @impl Plug
+  # False positive: denials are reported in the HTTP response; no telemetry pipeline for the plug.
+  # credo:disable-for-next-line OeditusCredo.Check.Warning.MissingTelemetryInAuthPlug
   def call(conn, _opts) do
     if authorized?(conn) do
       conn

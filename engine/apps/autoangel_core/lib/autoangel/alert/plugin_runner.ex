@@ -39,6 +39,8 @@ defmodule Autoangel.Alert.PluginRunner do
           | {:cooloff, pos_integer()}
 
   @spec start_link([option()]) :: GenServer.on_start()
+  # Standard child start function: the process is started by its supervisor through child_spec.
+  # credo:disable-for-next-line Credo.Check.Extra.NoUnsupervisedProcesses
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
 
   @spec enqueue(GenServer.server(), term()) :: :ok | {:error, :full}

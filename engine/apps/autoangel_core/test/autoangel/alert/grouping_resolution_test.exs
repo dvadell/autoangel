@@ -1,3 +1,5 @@
+# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
+# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.Alert.GroupingResolutionTest do
   @moduledoc """
   Tasks 36.3 to 36.6: Incident grouping, resolution notifications, and routing
@@ -29,7 +31,7 @@ defmodule Autoangel.Alert.GroupingResolutionTest do
   describe "grouping" do
     test "an Anomaly inside the window joins the open Incident without a separate alert" do
       {p, actions} = start(policy(), @a, "a1", 1_000)
-      assert length(deliveries(actions)) == 2
+      assert Enum.count(deliveries(actions)) == 2
 
       {p, actions} = start(p, @b, "b1", 1_000 + 60_000)
       assert deliveries(actions) == []
@@ -43,7 +45,7 @@ defmodule Autoangel.Alert.GroupingResolutionTest do
     test "an Anomaly outside the window opens its own Incident and alerts" do
       {p, _} = start(policy(), @a, "a1", 1_000)
       {p, actions} = start(p, @b, "b1", 1_000 + @window + 1)
-      assert length(deliveries(actions)) == 2
+      assert Enum.count(deliveries(actions)) == 2
       assert map_size(p.incidents) == 2
     end
 
@@ -56,7 +58,7 @@ defmodule Autoangel.Alert.GroupingResolutionTest do
     test "with grouping off every Series gets its own Incident" do
       {p, _} = start(policy(grouping_window_ms: 0), @a, "a1", 1_000)
       {p, actions} = start(p, @b, "b1", 1_001)
-      assert length(deliveries(actions)) == 2
+      assert Enum.count(deliveries(actions)) == 2
       assert map_size(p.incidents) == 2
     end
 

@@ -20,7 +20,7 @@ defmodule Console.MetricRelayTest do
 
           conn
           |> put_resp_content_type("application/json")
-          |> send_resp(201, ~s({"message":"Data sent to TimescaleDB"}))
+          |> send_resp(201, ~S({"message":"Data sent to TimescaleDB"}))
 
         _ ->
           send_resp(conn, 401, "unauthorized")
@@ -30,7 +30,7 @@ defmodule Console.MetricRelayTest do
     def call(conn, _opts), do: send_resp(conn, 404, "not found")
   end
 
-  @probe ~s({"short_name":"test","graph_value":1,"type":"g"})
+  @probe ~S({"short_name":"test","graph_value":1,"type":"g"})
 
   setup do
     Process.register(self(), :relay_test)
@@ -60,7 +60,7 @@ defmodule Console.MetricRelayTest do
     conn = post_probe([{"authorization", "Bearer good"}])
 
     assert conn.status == 201
-    assert conn.resp_body == ~s({"message":"Data sent to TimescaleDB"})
+    assert conn.resp_body == ~S({"message":"Data sent to TimescaleDB"})
     assert [content_type] = get_resp_header(conn, "content-type")
     assert content_type =~ "application/json"
     assert_received {:engine_got, @probe}

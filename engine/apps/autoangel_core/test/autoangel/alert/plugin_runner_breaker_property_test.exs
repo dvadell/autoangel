@@ -1,3 +1,5 @@
+# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
+# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.Alert.PluginRunnerBreakerPropertyTest do
   @moduledoc """
   Property and example tests for the PluginRunner circuit breaker.
@@ -157,7 +159,7 @@ defmodule Autoangel.Alert.PluginRunnerBreakerPropertyTest do
       |> PluginRunner.failures()
       |> Enum.filter(&(&1.error_class == :circuit_open))
 
-    assert length(circuit_open) == 3
+    assert Enum.count(circuit_open) == 3
     assert Enum.all?(circuit_open, &match?(%{error: :circuit_open}, &1))
   end
 
@@ -323,7 +325,7 @@ defmodule Autoangel.Alert.PluginRunnerBreakerPropertyTest do
       |> PluginRunner.failures()
       |> Enum.filter(&(&1.error_class == :circuit_open and &1.anomaly == "reopened-skip"))
 
-    assert length(circuit_open) == 1,
+    assert Enum.count(circuit_open) == 1,
            "the alert enqueued after the reopen must be recorded as a :circuit_open skip"
   end
 

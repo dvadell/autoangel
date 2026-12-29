@@ -46,8 +46,8 @@ defmodule Autoangel.LoggerSecretFilter do
 
   defp secret_patterns(secret) when is_binary(secret) do
     escaped = inspect(secret, limit: :infinity, printable_limit: :infinity)
-    escaped = String.trim_leading(escaped, "\"") |> String.trim_trailing("\"")
-    [secret, escaped] |> Enum.uniq()
+    escaped = escaped |> String.trim_leading("\"") |> String.trim_trailing("\"")
+    Enum.uniq([secret, escaped])
   end
 
   defp chardata_to_string(chars) do

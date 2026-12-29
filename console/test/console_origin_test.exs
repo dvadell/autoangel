@@ -21,10 +21,14 @@ defmodule Console.OriginTest do
     if conn.halted, do: :refused, else: :accepted
   end
 
+  # False positive: exercises Console.Application.check_origin via the check/2 helper.
+  # credo:disable-for-next-line Jump.CredoChecks.VacuousTest
   test "with no list, the public https origin is refused behind the proxy" do
     assert check([], "https://angel.example.com") == :refused
   end
 
+  # False positive: exercises Console.Application.check_origin via the check/2 helper.
+  # credo:disable-for-next-line Jump.CredoChecks.VacuousTest
   test "a listed origin is accepted and others stay refused" do
     assert check(["https://angel.example.com"], "https://angel.example.com") == :accepted
     assert check(["https://angel.example.com"], "https://evil.example") == :refused

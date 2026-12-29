@@ -1,3 +1,5 @@
+# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
+# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.FeedbackTest do
   use ExUnit.Case, async: true
 
@@ -19,7 +21,7 @@ defmodule Autoangel.FeedbackTest do
     use GenServer
     def start_link(real), do: GenServer.start_link(__MODULE__, real)
     def fail(pid, value), do: GenServer.call(pid, {:fail, value})
-    # Lets `n` more puts succeed, then fails every later one.
+    # `n` more puts succeed; every later one fails.
     def fail_after(pid, n), do: GenServer.call(pid, {:fail_after, n})
     @impl true
     def init(real), do: {:ok, %{real: real, fail: false, allow: nil}}

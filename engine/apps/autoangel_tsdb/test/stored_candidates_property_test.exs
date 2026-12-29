@@ -53,7 +53,7 @@ defmodule AutoangelTsdb.StoredCandidatesPropertyTest do
 
   defp reachable? do
     case :gen_tcp.connect(
-           ~c"127.0.0.1",
+           ~C"127.0.0.1",
            String.to_integer(System.get_env("AUTOANGEL_TEST_DB_PORT", "5433")),
            [],
            1_000
@@ -229,7 +229,8 @@ defmodule AutoangelTsdb.StoredCandidatesPropertyTest do
               Map.put(live, id, cands)
 
             {:resolve, pick, days_ago}, live when map_size(live) > 0 ->
-              id = live |> Map.keys() |> Enum.sort() |> Enum.at(rem(pick, map_size(live)))
+              sorted_ids = live |> Map.keys() |> Enum.sort()
+              id = Enum.at(sorted_ids, rem(pick, map_size(live)))
               end_ms = DateTime.to_unix(now, :millisecond) - days_ago * 86_400_000
 
               :ok =

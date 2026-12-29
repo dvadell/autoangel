@@ -83,10 +83,7 @@ defmodule Autoangel.Scrape.Processor do
         Enum.map(family.samples, &%{&1 | source: source})
       end)
 
-    case Autoangel.Ingest.process_samples(samples, Keyword.put(opts, :receive_time, received_at)) do
-      {:ok, counts} -> {:ok, counts}
-      {:error, :overloaded} -> {:error, :overloaded}
-    end
+    Autoangel.Ingest.process_samples(samples, Keyword.put(opts, :receive_time, received_at))
   end
 
   def process(_, _opts), do: {:error, :invalid_families}
@@ -114,6 +111,8 @@ defmodule Autoangel.Scrape.Target do
 
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts \\ []),
+    # Standard child start function: the process is started by its supervisor through child_spec.
+    # credo:disable-for-next-line Credo.Check.Extra.NoUnsupervisedProcesses
     do: GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name))
 
   @spec validate(map(), non_neg_integer()) :: {:ok, map()} | {:error, String.t()}
@@ -165,6 +164,8 @@ defmodule Autoangel.Scrape.Target do
 
   @impl GenServer
   def handle_info(:tick, %{in_flight: nil} = state) do
+    # The reply is matched by ref in handle_info; a Task.Supervisor would need a new supervised child.
+    # credo:disable-for-next-line /AvoidUnawaitedTaskAsync|UnmanagedTask|Task.Supervisor/
     task = Task.async(fn -> state.fetcher.(state.target, receive_timeout: state.timeout) end)
     {:noreply, %{schedule(state) | in_flight: task.ref}}
   end

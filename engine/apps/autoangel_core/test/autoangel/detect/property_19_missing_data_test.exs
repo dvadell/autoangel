@@ -153,7 +153,7 @@ defmodule Autoangel.Detect.Property19MissingDataTest do
         assert started.kind == :missing
         # (1 cont.) Start time equals the sweep time.
         assert started.start_ms == now_recv
-        assert updated.open_missing != nil
+        assert %{} = updated.open_missing
 
         # (4) Classification matches the oracle.
         expected_class = oracle_classification(last_source, failing_targets, nil)
@@ -262,7 +262,7 @@ defmodule Autoangel.Detect.Property19MissingDataTest do
       assert raise_count == 1,
              "expected exactly one raise per gap, got #{raise_count} over #{length(sweep_times)} sweeps"
 
-      assert meta_after.open_missing != nil
+      assert %{} = meta_after.open_missing
 
       # A subsequent Sample resolves the open missing anomaly at its recv_ms.
       resolve_ms = base + extra_sweeps + 10
@@ -379,7 +379,7 @@ defmodule Autoangel.Detect.Property19MissingDataTest do
                _ -> false
              end)
 
-      assert meta_open.open_missing != nil
+      assert %{kind: :missing} = meta_open.open_missing
       assert meta_open.status == :silent
 
       recv_ms = sweep_time + gap_after_sweep
@@ -460,7 +460,7 @@ defmodule Autoangel.Detect.Property19MissingDataTest do
     # A qualifying sweep while learning opens a missing anomaly and keeps
     # status :learning.
     {meta_open, _events} = Decision.step(learning_meta, :missing_sweep, 31, cfg)
-    assert meta_open.open_missing != nil
+    assert %{kind: :missing} = meta_open.open_missing
     assert meta_open.status == :learning
 
     # Resolve with a non-anomalous sample well within the learning window.
@@ -472,7 +472,6 @@ defmodule Autoangel.Detect.Property19MissingDataTest do
         _ -> nil
       end)
 
-    assert resolved != nil
     assert resolved.end_ms == 100
     assert meta_resolved.open_missing == nil
 
@@ -535,7 +534,7 @@ defmodule Autoangel.Detect.Property19MissingDataTest do
     assert meta_resolved.open_missing == nil
 
     # The value anomaly is still open, so set_status/1 reports :anomalous.
-    assert meta_resolved.open_value_anomaly != nil
+    assert %{kind: :value} = meta_resolved.open_value_anomaly
     assert meta_resolved.status == :anomalous
   end
 
@@ -574,6 +573,6 @@ defmodule Autoangel.Detect.Property19MissingDataTest do
     assert started != nil, "a gap one past the threshold must raise"
     assert started.kind == :missing
     assert started.start_ms == 31
-    assert meta_over.open_missing != nil
+    assert %{kind: :missing} = meta_over.open_missing
   end
 end

@@ -183,6 +183,8 @@ defmodule AutoangelSchema.Query do
   @spec sample_count([Ecto.UUID.t()], Bounds.t()) :: Ecto.Query.t()
   def sample_count(series_ids, %Bounds{} = b) do
     inner = samples(series_ids, %{b | row_limit: b.row_limit + 1})
+    # `count()` is the Ecto aggregate function, not a variable (false positive).
+    # credo:disable-for-next-line Credo.Check.Extra.UnpinnedQueryBindings
     from(s in subquery(select(inner, [s], %{ts: s.ts})), select: count())
   end
 

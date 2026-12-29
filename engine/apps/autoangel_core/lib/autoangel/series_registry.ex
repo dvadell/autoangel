@@ -16,6 +16,8 @@ defmodule Autoangel.SeriesRegistry do
                        0xD4, 0x30, 0xC8>>
 
   @spec start_link(keyword()) :: GenServer.on_start()
+  # Standard child start function: the process is started by its supervisor through child_spec.
+  # credo:disable-for-next-line Credo.Check.Extra.NoUnsupervisedProcesses
   def start_link(opts \\ []), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
 
   @spec canonical_key(String.t(), map() | [{String.t(), String.t()}]) :: series_key()
@@ -34,8 +36,7 @@ defmodule Autoangel.SeriesRegistry do
           label_value::binary>>
       end)
 
-    [<<1, byte_size(name)::32, name::binary, length(labels)::32>>, label_bytes]
-    |> IO.iodata_to_binary()
+    IO.iodata_to_binary([<<1, byte_size(name)::32, name::binary, length(labels)::32>>, label_bytes])
   end
 
   @spec series_id(series_key(), binary()) :: <<_::128>>

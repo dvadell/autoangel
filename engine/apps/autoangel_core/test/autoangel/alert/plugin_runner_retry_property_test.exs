@@ -1,3 +1,5 @@
+# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
+# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.Alert.PluginRunnerRetryPropertyTest do
   @moduledoc """
   Property 30 (Requirements 25.2, 25.3, 25.4).

@@ -9,6 +9,8 @@ defmodule Console.MCPPropertyTest do
   alias Console.MCP.{Stdio, Tools, Untrusted}
   alias Console.Test.FakeData
 
+  # False positive: fixed test fixture token, not a real secret.
+  # credo:disable-for-next-line OeditusCredo.Check.Security.HardcodedCredentials
   @token "mcp-property-token"
   @now_series_id "11111111-1111-1111-1111-111111111111"
 
@@ -132,8 +134,10 @@ defmodule Console.MCPPropertyTest do
       request = if notification?, do: request, else: Map.put(request, "id", id)
       line = Jason.encode!(request)
 
-      {:ok, input} = Agent.start_link(fn -> [line <> "\n"] end)
-      {:ok, output} = Agent.start_link(fn -> [] end)
+      input =
+        start_supervised!(Supervisor.child_spec({Agent, fn -> [line <> "\n"] end}, id: make_ref()))
+
+      output = start_supervised!(Supervisor.child_spec({Agent, fn -> [] end}, id: make_ref()))
 
       read = fn ->
         Agent.get_and_update(input, fn
@@ -202,8 +206,8 @@ defmodule Console.MCPPropertyTest do
 
       for item <- result["anomalies"] do
         a = Enum.find(anomalies, &(&1.id == item["id"]))
-        assert is_nil(min_score) or (a.score != nil and a.score >= min_score)
-        assert not use_filter? or matches?(a.series, term)
+        assert score_ok?(a, min_score)
+        assert filter_ok?(a, use_filter?, term)
       end
 
       {series_result, false} =
@@ -215,6 +219,12 @@ defmodule Console.MCPPropertyTest do
       assert Enum.sort(Enum.map(series_result["series"], & &1["id"])) == Enum.sort(expected_series)
     end
   end
+
+  defp score_ok?(_anomaly, nil), do: true
+  defp score_ok?(anomaly, min_score), do: anomaly.score != nil and anomaly.score >= min_score
+
+  defp filter_ok?(_anomaly, false, _term), do: true
+  defp filter_ok?(anomaly, true, term), do: matches?(anomaly.series, term)
 
   defp matches?(%{name: name, labels: labels}, term) do
     String.contains?(name, term) or
@@ -309,8 +319,7 @@ defmodule Console.MCPPropertyTest do
       broken = Enum.uniq(broken)
 
       args =
-        good
-        |> Map.new(fn {name, value} ->
+        Map.new(good, fn {name, value} ->
           if name in broken do
             options = Map.fetch!(bad, name)
 
@@ -368,8 +377,8 @@ defmodule Console.MCPPropertyTest do
 
       refute String.contains?(inner, "<")
       refute String.contains?(inner, ">")
-      assert length(Regex.scan(~r/<untrusted>/, marked)) == 1
-      assert length(Regex.scan(~r/<\/untrusted>/, marked)) == 1
+      assert [_] = Regex.scan(~r/<untrusted>/, marked)
+      assert [_] = Regex.scan(~r/<\/untrusted>/, marked)
 
       unescaped =
         inner

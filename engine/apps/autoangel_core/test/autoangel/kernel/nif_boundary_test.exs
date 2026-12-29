@@ -58,7 +58,7 @@ defmodule Autoangel.Kernel.NifBoundaryTest do
 
       assert {:error, _reason} = catch_nif_call(module, :panic_sentinel, [])
       assert Process.alive?(self())
-      assert is_binary(apply(module, :scaffold, []))
+      assert <<_, _::binary>> = apply(module, :scaffold, [])
     end
   end
 

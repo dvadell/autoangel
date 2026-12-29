@@ -50,7 +50,7 @@ defmodule AutoangelTsdb.AnomalyWritesTest do
 
   defp reachable? do
     case :gen_tcp.connect(
-           ~c"127.0.0.1",
+           ~C"127.0.0.1",
            String.to_integer(System.get_env("AUTOANGEL_TEST_DB_PORT", "5433")),
            [],
            1_000
@@ -178,7 +178,7 @@ defmodule AutoangelTsdb.AnomalyWritesTest do
       item = Rows.anomaly_item(anomaly(), candidates())
       assert :ok = AutoangelTsdb.write_anomalies(conn, [item])
       assert :ok = AutoangelTsdb.write_anomalies(conn, [item])
-      assert length(stored_candidates(conn, anomaly().id)) == 2
+      assert Enum.count(stored_candidates(conn, anomaly().id)) == 2
     end)
   end
 

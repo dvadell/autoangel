@@ -31,74 +31,83 @@ defmodule Autoangel.Application do
       if test_without_explicit_config?(explicit_config?) do
         []
       else
-        [
-          %{id: Autoangel.Boot, start: {Autoangel.Boot, :start_link, [[]]}, type: :worker},
-          Supervisor.child_spec(
-            {Autoangel.HTTP.Listener,
-             Keyword.merge(common, role: :control_api, name: Autoangel.HTTP.ControlListener)},
-            id: :control_listener
-          ),
-          {Autoangel.StateStore, path: state_store_path},
-          {Autoangel.SeriesRegistry,
-           per_metric_limit: get_in(config, [:cardinality, :per_metric]) || 2_000,
-           total_limit: get_in(config, [:cardinality, :total]) || 50_000,
-           pool_size: pool_size},
-          {Autoangel.Workers,
-           Keyword.merge(common,
+        Enum.reject(
+          [
+            %{id: Autoangel.Boot, start: {Autoangel.Boot, :start_link, [[]]}, type: :worker},
+            Supervisor.child_spec(
+              {Autoangel.HTTP.Listener,
+               Keyword.merge(common, role: :control_api, name: Autoangel.HTTP.ControlListener)},
+              id: :control_listener
+            ),
+            {Autoangel.StateStore, path: state_store_path},
+            {Autoangel.SeriesRegistry,
+             per_metric_limit: get_in(config, [:cardinality, :per_metric]) || 2_000,
+             total_limit: get_in(config, [:cardinality, :total]) || 50_000,
+             pool_size: pool_size},
+            with_clock(
+              {Autoangel.Workers,
+               Keyword.merge(common,
+                 state_store: Autoangel.StateStore,
+                 decision_cfg: decision_cfg(config),
+                 kernel_params: kernel_params(config),
+                 sweep_interval: seconds(config, [:missing_data, :sweep_interval], 15),
+                 scrape_status_table: :autoangel_scrape_status,
+                 history: storage != :none,
+                 seasonality_threshold: get_in(config, [:seasonality, :threshold]) || 0.3,
+                 seasonality_interval:
+                   1_000 * (get_in(config, [:seasonality, :interval]) || 21_600),
+                 queue_capacity: 20_000,
+                 max_batch: 2,
+                 dispatcher: Autoangel.Alert.Dispatcher,
+                 storage_writer: storage_writer
+               )},
+              clock
+            ),
+            with_clock(
+              {Autoangel.Correlator.Supervisor,
+               window_ms: seconds(config, [:correlation, :window], 600),
+               pool_limit: get_in(config, [:correlation, :candidate_pool_limit]) || 20,
+               support_threshold: get_in(config, [:correlation, :support_threshold]) || 2,
+               storage_writer: storage_writer},
+              clock
+            ),
+            with_clock(
+              {Autoangel.Alert.Supervisor,
+               plugins: plugins,
+               state_store: Autoangel.StateStore,
+               console_base_url: get_in(config, [:alerts, :console_base_url]),
+               grouping_window_ms: seconds(config, [:correlation, :window], 600),
+               max_candidates: get_in(config, [:alerts, :max_candidates]) || 5},
+              clock
+            ),
+            {Autoangel.Feedback,
+             state_store: Autoangel.StateStore, base_sensitivity: get_in(config, [:sensitivity])},
+            plugin_children(plugins),
+            storage_child(storage, config),
+            scrape_child(config),
+            {Autoangel.SelfMonitor,
+             storage_configured?: storage != :none, plugins: plugins, config: config},
+            {Autoangel.Background.Supervisor,
+             backend: if(storage == :none, do: nil, else: storage),
+             backend_config: backend_config(config)},
+            {Autoangel.Checkpointer,
              state_store: Autoangel.StateStore,
-             decision_cfg: decision_cfg(config),
-             kernel_params: kernel_params(config),
-             sweep_interval: seconds(config, [:missing_data, :sweep_interval], 15),
-             scrape_status_table: :autoangel_scrape_status,
-             history: storage != :none,
-             seasonality_threshold: get_in(config, [:seasonality, :threshold]) || 0.3,
-             seasonality_interval: 1_000 * (get_in(config, [:seasonality, :interval]) || 21_600),
-             queue_capacity: 20_000,
-             max_batch: 2,
-             dispatcher: Autoangel.Alert.Dispatcher,
-             storage_writer: storage_writer
-           )}
-          |> with_clock(clock),
-          {Autoangel.Correlator.Supervisor,
-           window_ms: seconds(config, [:correlation, :window], 600),
-           pool_limit: get_in(config, [:correlation, :candidate_pool_limit]) || 20,
-           support_threshold: get_in(config, [:correlation, :support_threshold]) || 2,
-           storage_writer: storage_writer}
-          |> with_clock(clock),
-          {Autoangel.Alert.Supervisor,
-           plugins: plugins,
-           state_store: Autoangel.StateStore,
-           console_base_url: get_in(config, [:alerts, :console_base_url]),
-           grouping_window_ms: seconds(config, [:correlation, :window], 600),
-           max_candidates: get_in(config, [:alerts, :max_candidates]) || 5}
-          |> with_clock(clock),
-          {Autoangel.Feedback,
-           state_store: Autoangel.StateStore, base_sensitivity: get_in(config, [:sensitivity])},
-          plugin_children(plugins),
-          storage_child(storage, config),
-          scrape_child(config),
-          {Autoangel.SelfMonitor,
-           storage_configured?: storage != :none, plugins: plugins, config: config},
-          {Autoangel.Background.Supervisor,
-           backend: if(storage == :none, do: nil, else: storage),
-           backend_config: backend_config(config)},
-          {Autoangel.Checkpointer,
-           state_store: Autoangel.StateStore,
-           workers_supervisor: Autoangel.Workers,
-           interval_ms: seconds(config, [:checkpoint_interval], 60),
-           storage_writer: storage_writer},
-          Supervisor.child_spec(
-            {Autoangel.HTTP.Listener,
-             Keyword.merge(common,
-               role: :ingest,
-               name: Autoangel.HTTP.IngestListener,
-               storage_writer: storage_writer,
-               self_monitor: Autoangel.SelfMonitor
-             )},
-            id: :ingest_listener
-          )
-        ]
-        |> Enum.reject(&is_nil/1)
+             workers_supervisor: Autoangel.Workers,
+             interval_ms: seconds(config, [:checkpoint_interval], 60),
+             storage_writer: storage_writer},
+            Supervisor.child_spec(
+              {Autoangel.HTTP.Listener,
+               Keyword.merge(common,
+                 role: :ingest,
+                 name: Autoangel.HTTP.IngestListener,
+                 storage_writer: storage_writer,
+                 self_monitor: Autoangel.SelfMonitor
+               )},
+              id: :ingest_listener
+            )
+          ],
+          &is_nil/1
+        )
       end
 
     if storage == :none do

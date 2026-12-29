@@ -15,6 +15,8 @@ defmodule Autoangel.HTTP.ListingsTest do
   alias Autoangel.Workers
   alias Autoangel.Workers.Worker
 
+  # Test-only fixture token, not a real credential.
+  # credo:disable-for-next-line OeditusCredo.Check.Security.HardcodedCredentials
   @token "control-token"
   @config %{control_api: %{token: @token}}
 
@@ -135,8 +137,8 @@ defmodule Autoangel.HTTP.ListingsTest do
       # One Incident per held Incident, with its members.
       assert length(incidents) == map_size(policy.incidents)
 
-      assert incidents |> Enum.map(& &1["id"]) ==
-               policy.incidents |> Map.keys() |> Enum.map(fn {:incident, n} -> n end) |> Enum.sort()
+      assert Enum.map(incidents, & &1["id"]) ==
+               Enum.sort(for {:incident, n} <- Map.keys(policy.incidents), do: n)
 
       for item <- incidents do
         held = Map.fetch!(policy.incidents, {:incident, item["id"]})

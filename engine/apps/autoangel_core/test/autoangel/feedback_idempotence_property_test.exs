@@ -1,3 +1,5 @@
+# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
+# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.FeedbackIdempotencePropertyTest do
   @moduledoc """
   Property 33: Feedback is idempotent (Req 30.6). For any prior mute and
@@ -16,7 +18,7 @@ defmodule Autoangel.FeedbackIdempotencePropertyTest do
   alias Autoangel.HTTP.Control
 
   @config %{control_api: %{token: "t"}, auth_exemptions: []}
-  @names ~w(a b c d)
+  @names ~W(a b c d)
   @keys for n <- @names, do: SeriesRegistry.canonical_key(n, %{"host" => "h"})
   # Incident 1 spans a and b; incident 2 spans c alone.
   @incidents %{{:incident, 1} => Enum.take(@keys, 2), {:incident, 2} => [Enum.at(@keys, 2)]}

@@ -49,6 +49,7 @@ defmodule AutoangelReplay.Reader do
   end
 
   defp read_file(path) do
+    # credo:disable-for-next-line OeditusCredo.Check.Security.PathTraversal
     case File.read(path) do
       {:ok, contents} -> {:ok, contents}
       {:error, reason} -> {:error, {:unreadable, path, reason}}
@@ -78,13 +79,18 @@ defmodule AutoangelReplay.Reader do
   defp duplicate(series) do
     series
     |> Enum.group_by(&Series.key/1)
-    |> Enum.find_value(fn {_key, group} -> if length(group) > 1, do: hd(group) end)
+    |> Enum.find_value(fn {_key, group} ->
+      case group do
+        [first, _ | _] -> first
+        _ -> nil
+      end
+    end)
   end
 
   # --- CSV --------------------------------------------------------------------
 
   defp parse_csv(contents, path) do
-    case contents |> String.split(~r/\r?\n/, trim: true) do
+    case String.split(contents, ~r/\r?\n/, trim: true) do
       [header | rows] ->
         if header |> String.trim() |> String.replace(" ", "") == "series,timestamp_ms,value",
           do: csv_rows(rows, path),
@@ -117,7 +123,7 @@ defmodule AutoangelReplay.Reader do
   # The selector may be quoted (it contains commas); timestamp and value never are.
   defp split_row(row) do
     case Regex.run(~r/^\s*(?:"((?:[^"]|"")*)"|([^,]*))\s*,\s*([^,]+?)\s*,\s*([^,]+?)\s*$/, row) do
-      [_, quoted, "", ts, value] -> {:ok, String.replace(quoted, ~s(""), ~s(")), ts, value}
+      [_, quoted, "", ts, value] -> {:ok, String.replace(quoted, ~S(""), ~S(")), ts, value}
       [_, "", plain, ts, value] -> {:ok, plain, ts, value}
       _ -> :error
     end
@@ -142,7 +148,7 @@ defmodule AutoangelReplay.Reader do
     if consumed == String.replace(inner, " ", ""), do: {:ok, name, labels}, else: :error
   end
 
-  defp unescape(v), do: v |> String.replace(~s(\\"), ~s(")) |> String.replace("\\\\", "\\")
+  defp unescape(v), do: v |> String.replace("\\\"", ~S(")) |> String.replace("\\\\", "\\")
 
   defp parse_int(s) do
     case Integer.parse(String.trim(s)) do

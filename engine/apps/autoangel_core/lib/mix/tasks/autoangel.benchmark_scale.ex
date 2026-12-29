@@ -146,9 +146,9 @@ defmodule Mix.Tasks.Autoangel.BenchmarkScale do
 
   defp push(body, port) do
     url = ~c"http://127.0.0.1:#{port}/api/v1/push"
-    headers = [{~c"authorization", ~c"Bearer bench-ingest"}]
+    headers = [{~C"authorization", ~C"Bearer bench-ingest"}]
 
-    case :httpc.request(:post, {url, headers, ~c"text/plain", body}, [timeout: 30_000], []) do
+    case :httpc.request(:post, {url, headers, ~C"text/plain", body}, [timeout: 30_000], []) do
       {:ok, {{_, status, _}, _, _}} -> status
       {:error, _reason} -> 0
     end
@@ -254,6 +254,8 @@ defmodule Mix.Tasks.Autoangel.BenchmarkScale do
   defp bytes(n) when is_integer(n), do: "#{Float.round(n / 1_073_741_824, 1)} GiB"
 
   defp command_output(command, args) do
+    # Dev-only benchmark task; the executable name comes from internal literal callers, not user input.
+    # credo:disable-for-next-line OeditusCredo.Check.Security.OSCommandInjection
     case System.cmd(command, args, stderr_to_stdout: true) do
       {output, 0} -> output
       _ -> ""

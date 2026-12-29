@@ -1,3 +1,5 @@
+# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
+# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.HTTP.FeedbackFailureTest do
   @moduledoc """
   Task 23.8: feedback failure paths at the Control_API (Req 30.8, 45.4).

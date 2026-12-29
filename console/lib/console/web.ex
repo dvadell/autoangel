@@ -63,6 +63,8 @@ defmodule Console.Router do
   end
 end
 
+# False positive: liveness endpoint is intentionally unauthenticated and returns only status ok.
+# credo:disable-for-next-line OeditusCredo.Check.Security.MissingAuthentication
 defmodule Console.HealthController do
   @moduledoc "Liveness only: the body is a single `status` key set to `ok`."
   use Phoenix.Controller, formats: [:json]
@@ -88,27 +90,27 @@ defmodule Console.Endpoint do
   plug(Plug.Static,
     at: "/assets/phoenix",
     from: {:phoenix, "priv/static"},
-    only: ~w(phoenix.min.js)
+    only: ~W(phoenix.min.js)
   )
 
   plug(Plug.Static,
     at: "/assets/live",
     from: {:phoenix_live_view, "priv/static"},
-    only: ~w(phoenix_live_view.min.js)
+    only: ~W(phoenix_live_view.min.js)
   )
 
   # The Angelweb look (graphs.css from dvadell/angelweb) and the Console's own rules.
   plug(Plug.Static,
     at: "/assets/angel",
     from: {:autoangel_console, "priv/static/angel"},
-    only: ~w(graphs.css console.css images)
+    only: ~W(graphs.css console.css images)
   )
 
   # uPlot charting library, vendored (the Console makes no outside requests).
   plug(Plug.Static,
     at: "/assets/uplot",
     from: {:autoangel_console, "priv/static/uplot"},
-    only: ~w(uPlot.iife.min.js uPlot.min.css)
+    only: ~W(uPlot.iife.min.js uPlot.min.css)
   )
 
   plug(Plug.RequestId)

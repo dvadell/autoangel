@@ -1,3 +1,5 @@
+# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
+# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule EnginePluginTelegram.PollerTest do
   @moduledoc "Task 37.3: feedback buttons are polled and passed to Feedback."
   use ExUnit.Case, async: true
@@ -162,7 +164,7 @@ defmodule EnginePluginTelegram.PollerTest do
 
       client = fn _url, body ->
         send(parent, {:body, body})
-        {:ok, {{~c"HTTP/1.1", 200, ~c"OK"}, [], ~c"{}"}}
+        {:ok, {{~C"HTTP/1.1", 200, ~C"OK"}, [], ~C"{}"}}
       end
 
       assert :ok =
@@ -178,10 +180,10 @@ defmodule EnginePluginTelegram.PollerTest do
 
     test "an alert carries mute and normal buttons for its Incident number" do
       body = sent_body(%Autoangel.Alert{name: "cpu", incident_id: 5, anomaly_id: "a1"})
-      assert body =~ ~s("callback_data":"m:5")
-      assert body =~ ~s("callback_data":"n:5")
-      assert body =~ ~s("text":"mute")
-      assert body =~ ~s("text":"this was normal")
+      assert body =~ ~S("callback_data":"m:5")
+      assert body =~ ~S("callback_data":"n:5")
+      assert body =~ ~S("text":"mute")
+      assert body =~ ~S("text":"this was normal")
     end
 
     test "a resolution has no buttons" do

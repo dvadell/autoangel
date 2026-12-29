@@ -49,7 +49,7 @@ defmodule AutoangelTsdb.HeartbeatIntegrationTest do
 
   defp reachable? do
     case :gen_tcp.connect(
-           ~c"127.0.0.1",
+           ~C"127.0.0.1",
            String.to_integer(System.get_env("AUTOANGEL_TEST_DB_PORT", "5433")),
            [],
            1_000

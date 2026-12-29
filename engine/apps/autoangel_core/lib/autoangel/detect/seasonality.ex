@@ -130,9 +130,10 @@ defmodule Autoangel.Detect.Seasonality do
     if scored == [], do: [], else: [scored |> Enum.max() |> elem(1)]
   end
 
-  defp nif_periods(values) when length(values) < 8, do: []
+  defp nif_periods([_, _, _, _, _, _, _, _ | _] = values), do: nif_periods_of(values)
+  defp nif_periods(_values), do: []
 
-  defp nif_periods(values) do
+  defp nif_periods_of(values) do
     Autoangel.Native.detect_periods(values)
   rescue
     ErlangError -> []
@@ -218,8 +219,7 @@ defmodule Autoangel.Detect.Seasonality do
   @doc "Hourly means `{hour_index, mean}` from 1-hour aggregate rows `{series_id, ts_ms, min, max, mean, count}`."
   @spec hourly_from_rows([tuple()]) :: %{binary() => hourly()}
   def hourly_from_rows(rows) do
-    rows
-    |> Enum.group_by(&elem(&1, 0), fn {_id, ts, _min, _max, mean, _count} ->
+    Enum.group_by(rows, &elem(&1, 0), fn {_id, ts, _min, _max, mean, _count} ->
       {Integer.floor_div(ts, 3_600_000), mean}
     end)
   end

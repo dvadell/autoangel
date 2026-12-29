@@ -56,7 +56,7 @@ defmodule AutoangelReplay.InjectTest do
   test "a level shift moves the whole sustained interval by one constant amount" do
     {s, out, label} = injected(:level_shift)
     deltas = Enum.zip_with(window(out, label), window(s, label), fn {_, a}, {_, b} -> a - b end)
-    assert length(deltas) >= 4
+    assert Enum.count_until(deltas, 4) == 4
     assert Enum.all?(deltas, &(abs(&1 - hd(deltas)) < 1.0e-9))
     assert hd(deltas) > 0
   end
@@ -65,13 +65,13 @@ defmodule AutoangelReplay.InjectTest do
     {s, out, label} = injected(:silence)
     assert window(out, label) == []
     assert length(out.samples) == length(s.samples) - length(window(s, label))
-    assert length(window(s, label)) >= 4
+    assert Enum.count_until(window(s, label), 4) == 4
   end
 
   test "a drift ramps up steadily across the interval" do
     {s, out, label} = injected(:drift)
     deltas = Enum.zip_with(window(out, label), window(s, label), fn {_, a}, {_, b} -> a - b end)
-    assert length(deltas) >= 4
+    assert Enum.count_until(deltas, 4) == 4
     assert deltas == Enum.sort(deltas)
     steps = deltas |> Enum.chunk_every(2, 1, :discard) |> Enum.map(fn [a, b] -> b - a end)
     assert Enum.all?(steps, &(abs(&1 - hd(steps)) < 1.0e-9))

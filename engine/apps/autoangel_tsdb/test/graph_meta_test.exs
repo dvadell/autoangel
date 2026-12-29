@@ -41,7 +41,7 @@ defmodule AutoangelTsdb.GraphMetaTest do
   end
 
   defp reachable? do
-    case :gen_tcp.connect(~c"127.0.0.1", @port, [], 1_000) do
+    case :gen_tcp.connect(~C"127.0.0.1", @port, [], 1_000) do
       {:ok, socket} -> :gen_tcp.close(socket) == :ok
       _ -> false
     end

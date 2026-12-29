@@ -142,6 +142,8 @@ defmodule Autoangel.EngineIntegrationTest do
 
   # ── 45.3 — /metrics contents ──────────────────────────────────────────────────
 
+  # One end-to-end scenario; splitting it would repeat the engine boot.
+  # credo:disable-for-next-line Jump.CredoChecks.TooManyAssertions
   test "/metrics is valid exposition and contains every required metric family" do
     # **Validates: Requirement 45.3** — after populating counters, gauges, a
     # histogram and a per-plugin delivery outcome, /metrics parses as exposition
@@ -230,8 +232,10 @@ defmodule Autoangel.EngineIntegrationTest do
     assert value >= 2.0
 
     # Dropped samples: either the dedicated counter or the load-shed counter.
-    assert has_family?(families, "autoangel_samples_dropped_total") or
+    assert Enum.any?([
+             has_family?(families, "autoangel_samples_dropped_total"),
              has_family?(families, "autoangel_samples_load_shed_total")
+           ])
 
     # Per-plugin delivery outcomes carry plugin+outcome labels. On the opt-driven
     # path the plugin label is the configured name "capture".
@@ -350,7 +354,7 @@ defmodule Autoangel.EngineIntegrationTest do
 
     # The Dispatcher's policy must have derived exactly the capture plugin key
     # from the enabled plugins (proves Alert.Supervisor -> Dispatcher wiring).
-    assert Process.whereis(Dispatcher) != nil
+    assert Process.whereis(Dispatcher)
     dispatcher_policy = Dispatcher.state(Dispatcher)
     assert dispatcher_policy.plugins == [:capture_plugin]
 
@@ -424,7 +428,7 @@ defmodule Autoangel.EngineIntegrationTest do
     assert_receive {:delivered, %Autoangel.Alert{} = alert}, 2_000
     assert alert.name == name
     assert alert.labels == labels
-    assert is_binary(alert.anomaly_id)
+    assert byte_size(alert.anomaly_id) > 0
 
     assert_receive {:plugin_delivery, CapturePlugin, :success}, 2_000
   end
