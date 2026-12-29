@@ -5,8 +5,8 @@
   demo.py check synthetic|nab   compare the Engine's anomalies with the known ones
   demo.py run   synthetic|nab   play, then check; exit 1 when the check fails
 
-The data carries its own timestamps (POST /api/v1/push/json takes `timestamp` in
-milliseconds). It is shifted so it ends "now", which keeps it inside the Engine's
+The data carries its own timestamps (POST /api/v1/push takes a timestamp in
+milliseconds after the value). It is shifted so it ends "now", which keeps it inside the Engine's
 retention. Standard library only.
 
   synthetic  A daily wave with noise and three planted problems: a spike, a level
@@ -140,12 +140,10 @@ class Pusher:
         self.conn = http.client.HTTPConnection(self.host, self.port, timeout=30)
 
     def push(self, name, ts, value, dataset):
-        body = json.dumps(
-            {"name": name, "value": value, "timestamp": ts, "labels": {"source": "demo", "dataset": dataset}}
-        )
-        headers = {"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"}
+        body = f'{name}{{source="demo",dataset="{dataset}"}} {value!r} {int(ts)}\n'
+        headers = {"Authorization": f"Bearer {self.token}", "Content-Type": "text/plain"}
         for attempt in range(20):
-            self.conn.request("POST", "/api/v1/push/json", body, headers)
+            self.conn.request("POST", "/api/v1/push", body, headers)
             response = self.conn.getresponse()
             text = response.read().decode()
             if response.status in (200, 202):

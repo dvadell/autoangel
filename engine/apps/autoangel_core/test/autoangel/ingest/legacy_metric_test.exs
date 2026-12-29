@@ -217,7 +217,7 @@ defmodule Autoangel.Ingest.LegacyMetricTest do
     end
 
     test "the switch does not open the other endpoints" do
-      conn = post_metric(~s({"name":"m","value":1}), pipeline(true), nil, "/api/v1/push/json")
+      conn = post_metric("m 1\n", pipeline(true), nil, "/api/v1/push")
       assert conn.status == 401
     end
 

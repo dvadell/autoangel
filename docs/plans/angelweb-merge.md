@@ -18,7 +18,7 @@ Status (2026-12-19): PR1 to PR7 are built and committed on main, not pushed. PR4
 
 ## What Autoangel has today
 
-- Engine ingest on port 9400: `POST /api/v1/push` (Prometheus text) and `/api/v1/push/json`. Bearer or basic auth is required.
+- Engine ingest on port 9400: `POST /api/v1/push` (Prometheus text; `/api/v1/push/json` was removed later). Bearer or basic auth is required.
 - Control API on 9401. Console on 4000 reads the database with a read-only role and never writes.
 - A Series is a name plus labels. Angelweb has a name only.
 - The Console already has a Series page with uPlot, anomaly spans, "Test a value" and "About this Series".
