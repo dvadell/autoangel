@@ -1,5 +1,3 @@
-# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
-# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.SelfMonitorRecipientsPropertyTest do
   @moduledoc """
   Property 36 (Requirements 32.4, 32.5, 32.8): for any set of enabled and

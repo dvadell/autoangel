@@ -111,8 +111,6 @@ defmodule Autoangel.Scrape.Target do
 
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts \\ []),
-    # Standard child start function: the process is started by its supervisor through child_spec.
-    # credo:disable-for-next-line Credo.Check.Extra.NoUnsupervisedProcesses
     do: GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name))
 
   @spec validate(map(), non_neg_integer()) :: {:ok, map()} | {:error, String.t()}

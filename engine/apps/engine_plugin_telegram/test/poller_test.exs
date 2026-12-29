@@ -1,5 +1,3 @@
-# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
-# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule EnginePluginTelegram.PollerTest do
   @moduledoc "Task 37.3: feedback buttons are polled and passed to Feedback."
   use ExUnit.Case, async: true

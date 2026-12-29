@@ -25,8 +25,7 @@
       #
       plugins: [
         {CredoContrib, []},
-        {ExSlop, []},
-        {ExtraCredo, []}
+        {ExSlop, []}
       ],
       #
       # If you create your own checks, you must specify the source files for
@@ -154,6 +153,7 @@
           {Credo.Check.Warning.UnusedTupleOperation, []},
           {Credo.Check.Warning.WrongTestFilename, []},
 
+
           # Jump rules
           {Jump.CredoChecks.VacuousTest, []},
           {Jump.CredoChecks.TestHasNoAssertions, []},
@@ -215,7 +215,12 @@
           {OeditusCredo.Check.Security.SSRFVulnerability, []},
           # Security - Race Conditions
           {OeditusCredo.Check.Security.TOCTOU, []}
-        ] ++ Enum.map(ExSlop.recommended_checks(), &{&1, []}),
+        ] ++
+          Enum.map(ExSlop.recommended_checks(), &{&1, []}) ++
+          # ExtraCredo checks listed by hand: its plugin force-enables every check, so a rule
+          # cannot be turned off through it. NoUnsupervisedProcesses is left out on purpose:
+          # fire-and-forget tasks and child start_link functions are valid.
+          Enum.map(ExtraCredo.checks() -- [Credo.Check.Extra.NoUnsupervisedProcesses], &{&1, []}),
 
         disabled: [
           #

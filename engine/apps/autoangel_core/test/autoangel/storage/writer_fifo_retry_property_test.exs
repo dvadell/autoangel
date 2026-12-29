@@ -1,5 +1,3 @@
-# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
-# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.Storage.WriterFifoRetryPropertyBackend do
   @moduledoc """
   A scripted storage backend used only by the FIFO/retry property test.

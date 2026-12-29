@@ -108,8 +108,6 @@ defmodule Autoangel.Workers.Worker do
             quiet?: false
 
   def start_link(opts \\ []),
-    # Standard child start function: the process is started by its supervisor through child_spec.
-    # credo:disable-for-next-line Credo.Check.Extra.NoUnsupervisedProcesses
     do: GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name))
 
   def enqueue(pid, samples), do: GenServer.cast(pid, {:samples, samples})

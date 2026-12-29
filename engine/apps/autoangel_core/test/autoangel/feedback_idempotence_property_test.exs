@@ -1,5 +1,3 @@
-# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
-# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.FeedbackIdempotencePropertyTest do
   @moduledoc """
   Property 33: Feedback is idempotent (Req 30.6). For any prior mute and

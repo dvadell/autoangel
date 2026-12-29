@@ -27,8 +27,6 @@ defmodule Autoangel.Alert.Dispatcher do
   def current_time, do: System.system_time(:millisecond)
 
   def start_link(opts \\ []),
-    # Standard child start function: the process is started by its supervisor through child_spec.
-    # credo:disable-for-next-line Credo.Check.Extra.NoUnsupervisedProcesses
     do: GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name, __MODULE__))
 
   @spec event(GenServer.server(), tuple()) :: :ok
@@ -210,7 +208,7 @@ defmodule Autoangel.Alert.Dispatcher do
   # unavailability never crashes the Dispatcher.
   defp dispatch_to_runner(runner, alert) when is_pid(runner) or is_atom(runner) do
     # Fire-and-forget on purpose: a dispatch must never block or crash the Dispatcher.
-    # credo:disable-for-next-line /NoUnsupervisedProcesses|UnmanagedTask/
+    # credo:disable-for-next-line OeditusCredo.Check.Warning.UnmanagedTask
     Task.start(fn ->
       try do
         _ = PluginRunner.enqueue(runner, alert)

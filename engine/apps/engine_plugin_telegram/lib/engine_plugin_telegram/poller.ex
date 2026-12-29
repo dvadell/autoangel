@@ -32,8 +32,6 @@ defmodule EnginePluginTelegram.Poller do
     do: %{id: __MODULE__, start: {__MODULE__, :start_link, [opts]}, restart: :permanent}
 
   @spec start_link(keyword()) :: GenServer.on_start()
-  # Standard child start function: the process is started by its supervisor through child_spec.
-  # credo:disable-for-next-line Credo.Check.Extra.NoUnsupervisedProcesses
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
 
   @doc "Parses callback data: `{:ok, action, incident_id}` or `:error`."

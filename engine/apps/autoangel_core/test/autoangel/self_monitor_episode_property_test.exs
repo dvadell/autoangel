@@ -1,5 +1,3 @@
-# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
-# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.SelfMonitorEpisodePropertyTest do
   # async: false because each iteration starts the SelfMonitor GenServer and a
   # collector GenServer under the test supervisor and drives them with a shared,

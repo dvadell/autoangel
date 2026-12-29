@@ -1,5 +1,3 @@
-# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
-# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.Alert.PluginRunnerBreakerPropertyTest do
   @moduledoc """
   Property and example tests for the PluginRunner circuit breaker.

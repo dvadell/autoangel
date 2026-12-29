@@ -1,5 +1,3 @@
-# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
-# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.Scrape.TargetTest do
   # async: false — these tests use the default-named Autoangel.SeriesRegistry for the
   # success/recovery path, so they must not run concurrently with other suites that

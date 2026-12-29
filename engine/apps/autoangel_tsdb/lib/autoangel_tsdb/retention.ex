@@ -24,8 +24,6 @@ defmodule AutoangelTsdb.Retention do
   @doc "Starts the periodic anomaly-retention worker after migrations succeed."
   @spec start_link({module(), term()}, map() | keyword()) :: GenServer.on_start()
   def start_link({query_module, connection}, config) do
-    # Standard child start function: the process is started by its supervisor through child_spec.
-    # credo:disable-for-next-line Credo.Check.Extra.NoUnsupervisedProcesses
     GenServer.start_link(__MODULE__, {query_module, connection, config})
   end
 

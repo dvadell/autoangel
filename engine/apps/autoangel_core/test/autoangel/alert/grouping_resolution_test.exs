@@ -1,5 +1,3 @@
-# credo:disable-for-this-file Credo.Check.Extra.NoUnsupervisedProcesses
-# Test helpers start processes linked to the test process, which ExUnit stops with it.
 defmodule Autoangel.Alert.GroupingResolutionTest do
   @moduledoc """
   Tasks 36.3 to 36.6: Incident grouping, resolution notifications, and routing
