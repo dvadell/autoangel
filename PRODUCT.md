@@ -1,10 +1,8 @@
 # Autoangel: product
 
-Draft written by the agent from the code and our chats. Lines marked **[guess]** are not confirmed. Correct them.
-
 ## Who it is for
 
-One person (Diego) and the agent working with him. It runs on his own server. It is not built for other users or teams. **[guess]**
+One person (Diego) and the agent working with him. It runs on his own server. It is not built for other users or teams.
 
 ## The problem
 
