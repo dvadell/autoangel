@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# This is a command surface for a future CI workflow. CI is not configured here.
+# Architecture boundary checks for the Engine. Run by scripts/quality_gate.sh.
 root=$(cd "$(dirname "$0")/.." && pwd)
 engine="$root/engine"
 
@@ -76,4 +76,4 @@ if violations:
     sys.exit(1)
 PY
 
-printf 'dependency boundary checks passed (CI workflow not configured)\n'
+printf 'dependency boundary checks passed\n'

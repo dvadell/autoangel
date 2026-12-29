@@ -131,7 +131,8 @@ defmodule AutoangelTsdb.CompressionIntegrationTest do
     run(ctx, fn %{conn: conn, schema: schema} ->
       id = :crypto.strong_rand_bytes(16)
       now = System.system_time(:millisecond)
-      start = now - 5 * @day
+      # Thirty days back: chunks are a week long, so older chunks exist whatever the date.
+      start = now - 30 * @day
 
       samples =
         for i <- 0..599 do
@@ -141,7 +142,7 @@ defmodule AutoangelTsdb.CompressionIntegrationTest do
             labels: %{"host" => "a"},
             kind: :gauge,
             status: :healthy,
-            ts_ms: start + i * 12 * 60_000,
+            ts_ms: start + i * 72 * 60_000,
             value: 50.0 + :math.sin(i / 7) * 10
           }
         end

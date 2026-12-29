@@ -1,36 +1,102 @@
 name: ci
 
+# The quality checks run as parallel jobs, one per project, and the release
+# builds run at the same time. Nothing is published unless every job passed.
+#
 # Native builds on both architectures from the same revision. Nothing is
 # cross-compiled: the amd64 job runs on an amd64 runner and the arm64 job on an
 # arm64 runner. Artifacts are named `<revision>-<arch>`. The publish job needs
-# every build job, so a revision is published only when both architectures built.
+# every other job, so a revision is published only when everything passed.
+#
+# Caches: Hex deps, `_build` (which holds the Dialyzer PLTs) and the Rust target
+# directory. A cache is keyed on the lock files, so it is rebuilt only when a
+# dependency changes.
 
 on:
   push:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the older run. A push to main never does,
+# because it may be publishing.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 env:
   REV: ${{ github.sha }}
+  ELIXIR_VERSION: "1.19.5"
+  OTP_VERSION: "27.3"
 
 jobs:
   quality:
+    name: quality (${{ matrix.gate }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # `rust`: the project compiles the Engine NIF. `db`: it needs TimescaleDB.
+          - { gate: engine, dir: engine, rust: true, db: true }
+          - { gate: console, dir: console, rust: false, db: false }
+          - { gate: schema, dir: shared/autoangel_schema, rust: false, db: false }
+          - { gate: replay, dir: replay, rust: true, db: false }
+          - { gate: faults, dir: faults, rust: true, db: false }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: erlef/setup-beam@v1
+        id: beam
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+      - uses: dtolnay/rust-toolchain@1.94.1
+        if: matrix.rust
+      - uses: Swatinem/rust-cache@v2
+        if: matrix.rust
+        with:
+          key: ${{ matrix.gate }}
+      - name: Cache deps, _build and the Dialyzer PLTs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ matrix.dir }}/deps
+            ${{ matrix.dir }}/_build
+            engine/apps/autoangel_core/priv/native
+          key: mix-${{ matrix.gate }}-${{ runner.os }}-${{ steps.beam.outputs.otp-version }}-${{ steps.beam.outputs.elixir-version }}-${{ hashFiles(format('{0}/mix.lock', matrix.dir), format('{0}/mix.exs', matrix.dir)) }}
+          restore-keys: |
+            mix-${{ matrix.gate }}-${{ runner.os }}-${{ steps.beam.outputs.otp-version }}-${{ steps.beam.outputs.elixir-version }}-
+      - name: Start TimescaleDB for the integration tests
+        if: matrix.db
+        # Without a database the integration tests skip themselves and still pass.
+        shell: bash
+        run: CONTAINER_CLI=docker scripts/test_db.sh up | sed 's/^export //' >> "$GITHUB_ENV"
+      - run: scripts/quality_gate.sh ${{ matrix.gate }}
+
+  rust:
+    name: quality (rust)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: erlef/setup-beam@v1
         with:
-          elixir-version: "1.19.5"
-          otp-version: "27.3"
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
       - uses: dtolnay/rust-toolchain@1.94.1
         with:
           components: rustfmt, clippy
-      - name: Install cargo-audit
-        run: cargo install cargo-audit --locked
-      - run: scripts/quality_gate.sh
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: quality
+      - name: Install cargo-audit (prebuilt)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - run: scripts/quality_gate.sh rust
 
   build:
-    needs: quality
     strategy:
       fail-fast: true
       matrix:
@@ -41,12 +107,30 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: erlef/setup-beam@v1
+        id: beam
         with:
-          elixir-version: "1.19.5"
-          otp-version: "27.3"
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
       - uses: dtolnay/rust-toolchain@1.94.1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: build-${{ matrix.arch }}
+      - name: Cache the production deps and builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            engine/deps
+            engine/_build
+            !engine/_build/prod/rel
+            console/deps
+            console/_build
+            !console/_build/prod/rel
+            engine/apps/autoangel_core/priv/native
+          key: prod-${{ matrix.arch }}-${{ steps.beam.outputs.otp-version }}-${{ steps.beam.outputs.elixir-version }}-${{ hashFiles('engine/mix.lock', 'console/mix.lock') }}
+          restore-keys: |
+            prod-${{ matrix.arch }}-${{ steps.beam.outputs.otp-version }}-${{ steps.beam.outputs.elixir-version }}-
       - name: Build the CLI
         run: cargo build --release --locked -p autoangel-cli
       - name: Build the Engine release
@@ -100,16 +184,33 @@ jobs:
   macos:
     # The development build: Engine, Console and CLI on macOS, and a CLI push
     # against the Engine.
-    needs: quality
     # macos-14 is retired; macos-15 is the older of the two supported arm64 images.
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: erlef/setup-beam@v1
+        id: beam
         with:
-          elixir-version: "1.19.5"
-          otp-version: "27.3"
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
       - uses: dtolnay/rust-toolchain@1.94.1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: macos
+      - name: Cache the production deps and builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            engine/deps
+            engine/_build
+            !engine/_build/prod/rel
+            console/deps
+            console/_build
+            !console/_build/prod/rel
+            engine/apps/autoangel_core/priv/native
+          key: prod-macos-${{ steps.beam.outputs.otp-version }}-${{ steps.beam.outputs.elixir-version }}-${{ hashFiles('engine/mix.lock', 'console/mix.lock') }}
+          restore-keys: |
+            prod-macos-${{ steps.beam.outputs.otp-version }}-${{ steps.beam.outputs.elixir-version }}-
       - run: cargo build --release --locked -p autoangel-cli
       - name: Build the Engine and Console
         run: |
@@ -118,8 +219,8 @@ jobs:
       - run: scripts/smoke_release.sh push engine/_build/prod/rel/autoangel target/release/autoangel-cli
 
   publish:
-    # Every build job must have passed, for both architectures.
-    needs: [build, macos]
+    # Every quality job and every build job must have passed, for both architectures.
+    needs: [quality, rust, build, macos]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
