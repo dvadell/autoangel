@@ -228,7 +228,7 @@ defmodule Console.GraphsLive.Index do
             <a href={"/series/#{r.series.id}"} class="graph-row">
               <span class="graphs-table__cols">
                 <span class="graphs-table__status"><.status_icon status={r.graph_status} /></span>
-                <span class="graph-row__name">{series_label(r.series)}</span>
+                <span class="graph-row__name" title={series_label(r.series)}>{r.series.name}</span>
               </span>
               <.sparkline values={r.spark} />
             </a>

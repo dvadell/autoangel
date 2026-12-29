@@ -98,6 +98,15 @@ defmodule Console.GraphsTest do
       assert html =~ "<polyline"
     end
 
+    test "the row shows the bare name, not the labels", %{conn: conn} do
+      labeled = %{@ok | labels: %{"reporter" => "jr@mordor"}}
+      FakeData.put(heartbeat: DateTime.utc_now(), graphs: [row(labeled, [1.0])])
+
+      {:ok, view, _html} = live(conn, "/graphs")
+
+      assert view |> element(".graph-row__name") |> render() =~ ~r/>\s*example_metric\s*</
+    end
+
     test "the filter keeps the graphs that match", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/graphs")
 
