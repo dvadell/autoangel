@@ -113,6 +113,31 @@ defmodule Console.GraphPageTest do
     refute html =~ ~S(id="graph-form")
   end
 
+  test "a refresh before the database has the new title keeps the saved title", %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/series/#{@series.id}")
+    view |> element("#edit-toggle") |> render_click()
+    view |> form("#graph-form", %{"title" => "Broker queue", "notes" => "n"}) |> render_submit()
+
+    send(view.pid, :tick)
+
+    assert render(view) =~ "<h1>Broker queue</h1>"
+  end
+
+  test "the buttons have a help popup and About this Series is a table", %{conn: conn} do
+    FakeEngine.put(
+      ready: true,
+      test_pid: self(),
+      detail_result: {:ok, %{"status" => "healthy", "warming" => false, "direction" => "both"}}
+    )
+
+    {:ok, view, html} = live(conn, "/series/#{@series.id}")
+
+    assert html =~ ~S(id="feedback-help")
+    assert html =~ "Stops alerts for this series"
+    assert render(view) =~ ~S(<table id="series-detail")
+    assert html =~ ~S(<table id="series-edges")
+  end
+
   test "a refused save keeps the form and says why", %{conn: conn} do
     FakeEngine.put(
       ready: true,

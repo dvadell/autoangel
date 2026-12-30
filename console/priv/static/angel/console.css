@@ -245,3 +245,18 @@ button[disabled] {
   border: 0;
   background: none;
 }
+
+/* About this Series: two small tables */
+.info-table { border-collapse: collapse; width: 100%; max-width: 40rem; margin: 0.5rem 0 1rem; font-size: 0.95rem; }
+.info-table caption { text-align: left; font-weight: 600; padding: 0.25rem 0; color: #0b4c3f; }
+.info-table th, .info-table td { text-align: left; padding: 0.4rem 0.75rem; border-bottom: 1px solid #d9e2df; vertical-align: top; }
+.info-table th { width: 40%; font-weight: 500; color: #4a5a56; background: #f4f8f7; }
+.info-table tbody tr:last-child th, .info-table tbody tr:last-child td { border-bottom: 0; }
+
+/* Help popup next to mute / this is normal */
+.feedback .help { display: inline-block; position: relative; margin-left: 0.5rem; }
+.feedback .help summary { cursor: pointer; list-style: none; width: 1.5rem; height: 1.5rem; line-height: 1.5rem; text-align: center; border-radius: 50%; border: 1px solid #0b4c3f; color: #0b4c3f; font-weight: 600; }
+.feedback .help summary::-webkit-details-marker { display: none; }
+.feedback .help[open] > dl { position: absolute; z-index: 10; left: 0; top: 2rem; width: 22rem; max-width: 80vw; margin: 0; padding: 0.75rem 1rem; background: #fff; color: #1b2a27; border: 1px solid #0b4c3f; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+.feedback .help dt { font-weight: 600; }
+.feedback .help dd { margin: 0 0 0.5rem; }

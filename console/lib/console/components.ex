@@ -95,6 +95,7 @@ defmodule Console.Components do
         type="button"
         phx-click="feedback"
         phx-value-action="mute"
+        title="Stop alerts for this series."
         phx-disable-with="Sending…"
         disabled={!@status.engine_ready}
       >
@@ -104,11 +105,25 @@ defmodule Console.Components do
         type="button"
         phx-click="feedback"
         phx-value-action="this is normal"
+        title="Say this was normal. This series gets less sensitive, so fewer alerts."
         phx-disable-with="Sending…"
         disabled={!@status.engine_ready}
       >
         this is normal
       </button>
+      <details class="help" id="feedback-help">
+        <summary aria-label="What do these buttons do?">?</summary>
+        <dl>
+          <dt>mute</dt>
+          <dd>Stops alerts for this series. Data is still kept and drawn.</dd>
+          <dt>this is normal</dt>
+          <dd>
+            Says the unusual value was fine. This series becomes less sensitive
+            (half as much, at most down to a quarter), so it alerts less.
+            It never alerts more.
+          </dd>
+        </dl>
+      </details>
       <span :if={!@status.engine_ready}>Feedback is unavailable: the Engine is not ready.</span>
       <p :if={match?({:ok, _}, @result)} class="notice" role="status">
         Applied: {elem(@result, 1)}.
@@ -268,38 +283,66 @@ defmodule Console.Components do
       <p :if={@edges == :error} class="error" role="alert">
         The stored samples could not be read.
       </p>
-      <dl :if={is_map(@edges)} id="series-edges">
-        <dt>First stored value</dt>
-        <dd id="first-value">{edge(@edges.first)}</dd>
-        <dt>Last stored value</dt>
-        <dd id="last-value">{edge(@edges.last)}</dd>
-      </dl>
+      <table :if={is_map(@edges)} id="series-edges" class="info-table">
+        <caption>Stored in the database</caption>
+        <tbody>
+          <tr>
+            <th scope="row">First stored value</th>
+            <td id="first-value">{edge(@edges.first)}</td>
+          </tr>
+          <tr>
+            <th scope="row">Last stored value</th>
+            <td id="last-value">{edge(@edges.last)}</td>
+          </tr>
+        </tbody>
+      </table>
       <p :if={is_nil(@detail)}>Loading what the Engine knows…</p>
       <p :if={match?({:error, _}, @detail)} id="detail-error">
         Engine details are unavailable: {elem(@detail, 1)}.
       </p>
-      <dl :if={match?({:ok, _}, @detail)} id="series-detail">
-        <dt>Status</dt>
-        <dd id="detail-status">{status_text(elem(@detail, 1))}</dd>
-        <dt>Pattern</dt>
-        <dd id="detail-pattern">{pattern_text(elem(@detail, 1)["seasonality"])}</dd>
-        <dt>First seen by the Engine</dt>
-        <dd>{format_ms(elem(@detail, 1)["first_ts"])}</dd>
-        <dt>Latest value seen</dt>
-        <dd id="detail-latest">
-          {number(elem(@detail, 1)["latest_value"])} at {format_ms(elem(@detail, 1)["latest_ts"])}
-        </dd>
-        <dt>Typical gap between samples</dt>
-        <dd>{duration_text(elem(@detail, 1)["typical_interval_ms"])}</dd>
-        <dt>Last level shift</dt>
-        <dd>{format_ms(elem(@detail, 1)["last_level_shift_ts"])}</dd>
-        <dt>Open anomaly since</dt>
-        <dd>{format_ms(elem(@detail, 1)["open_anomaly_since"])}</dd>
-        <dt>Watched side</dt>
-        <dd>{elem(@detail, 1)["direction"]}</dd>
-        <dt>Sensitivity override</dt>
-        <dd>{number(elem(@detail, 1)["sensitivity"])}</dd>
-      </dl>
+      <table :if={match?({:ok, _}, @detail)} id="series-detail" class="info-table">
+        <caption>What the Engine knows</caption>
+        <tbody>
+          <tr>
+            <th scope="row">Status</th>
+            <td id="detail-status">{status_text(elem(@detail, 1))}</td>
+          </tr>
+          <tr>
+            <th scope="row">Pattern</th>
+            <td id="detail-pattern">{pattern_text(elem(@detail, 1)["seasonality"])}</td>
+          </tr>
+          <tr>
+            <th scope="row">First seen by the Engine</th>
+            <td>{format_ms(elem(@detail, 1)["first_ts"])}</td>
+          </tr>
+          <tr>
+            <th scope="row">Latest value seen</th>
+            <td id="detail-latest">
+              {number(elem(@detail, 1)["latest_value"])} at {format_ms(elem(@detail, 1)["latest_ts"])}
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Typical gap between samples</th>
+            <td>{duration_text(elem(@detail, 1)["typical_interval_ms"])}</td>
+          </tr>
+          <tr>
+            <th scope="row">Last level shift</th>
+            <td>{format_ms(elem(@detail, 1)["last_level_shift_ts"])}</td>
+          </tr>
+          <tr>
+            <th scope="row">Open anomaly since</th>
+            <td>{format_ms(elem(@detail, 1)["open_anomaly_since"])}</td>
+          </tr>
+          <tr>
+            <th scope="row">Watched side</th>
+            <td>{elem(@detail, 1)["direction"]}</td>
+          </tr>
+          <tr>
+            <th scope="row">Sensitivity override</th>
+            <td>{number(elem(@detail, 1)["sensitivity"])}</td>
+          </tr>
+        </tbody>
+      </table>
       <button type="button" phx-click="refresh-info">Refresh</button>
     </section>
     """

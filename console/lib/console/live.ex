@@ -375,7 +375,8 @@ defmodule Console.SeriesLive.Show do
           playing: true,
           chart_version: 0,
           editing: false,
-          edit_result: nil
+          edit_result: nil,
+          pending_meta: nil
         )
         |> load_info()
         |> load_graph()
@@ -414,8 +415,30 @@ defmodule Console.SeriesLive.Show do
   # The graph's title, notes and newest events.
   defp load_graph(socket) do
     case Data.impl().graph_info(socket.assigns.series.name, 10) do
-      {:ok, %{meta: meta, events: events}} -> assign(socket, meta: meta, events: events)
-      {:error, :database} -> assign(socket, meta: nil, events: [])
+      {:ok, %{meta: meta, events: events}} ->
+        settle_pending(socket, meta, events)
+
+      {:error, :database} ->
+        assign(socket, meta: nil, events: [])
+    end
+  end
+
+  # The Engine stores a saved title a moment later. Until the database shows it,
+  # the saved text stays on the page, so a refresh tick cannot put the old title back.
+  defp settle_pending(socket, meta, events) do
+    case socket.assigns.pending_meta do
+      %{fields: fields, until: until} ->
+        stored = Map.take(meta || %{}, [:title, :notes])
+        wanted = %{title: fields["title"], notes: fields["notes"]}
+
+        if stored == wanted or System.monotonic_time(:second) > until do
+          assign(socket, meta: meta, events: events, pending_meta: nil)
+        else
+          assign(socket, meta: Map.merge(meta || %{}, wanted), events: events)
+        end
+
+      nil ->
+        assign(socket, meta: meta, events: events)
     end
   end
 
@@ -486,7 +509,15 @@ defmodule Console.SeriesLive.Show do
         meta =
           Map.merge(socket.assigns.meta || %{}, %{title: fields["title"], notes: fields["notes"]})
 
-        {:noreply, assign(socket, meta: meta, editing: false, edit_result: {:ok, "saved"})}
+        pending = %{fields: fields, until: System.monotonic_time(:second) + 120}
+
+        {:noreply,
+         assign(socket,
+           meta: meta,
+           pending_meta: pending,
+           editing: false,
+           edit_result: {:ok, "saved"}
+         )}
 
       {:error, reason} ->
         {:noreply, assign(socket, edit_result: {:error, reason})}
