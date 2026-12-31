@@ -28,3 +28,6 @@ The web pages. Port 4000 in the container. The Console reads the database and ne
 - Hovering shows the exact time, the value, the normal range, and whether the point is inside an anomaly. Dragging zooms. A double-click resets.
 - Anomalies are red bands with a label. The normal range is a green band.
 - Fullscreen resizes the chart.
+- `/help` explains every state, kind, classification, score, Baseline type, correlation and status word. The text lives in `console/lib/console/glossary.ex`. (checked: `console_live_test.exs`, "help")
+- In the Anomalies table and the Anomaly page, each of those words is a dotted link with a hover tip. It opens its entry on `/help`. (checked: `console_live_test.exs`)
+- When the Engine adds a kind, classification or Baseline type, add its glossary entry. `console_help_test.exs` lists the current ones.

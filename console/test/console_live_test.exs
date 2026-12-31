@@ -72,6 +72,29 @@ defmodule Console.LiveTest do
     end
   end
 
+  describe "help" do
+    test "/help explains every glossary term", %{conn: conn} do
+      {:ok, _view, html} = live(conn, "/help")
+
+      for s <- Console.Glossary.sections(), e <- s.entries do
+        assert html =~ ~s(id="#{e.id}")
+      end
+    end
+
+    test "the Anomalies table links its words to /help", %{conn: conn} do
+      FakeData.put(
+        series: [@series],
+        anomalies: [anomaly(%{kind: "level_shift", learning: true, end_time: DateTime.utc_now()})]
+      )
+
+      {:ok, _view, html} = live(conn, "/")
+
+      assert html =~ ~S(href="/help#kind-level_shift")
+      assert html =~ ~S(href="/help#learning")
+      assert html =~ ~S(href="/help#state-ended")
+    end
+  end
+
   describe "AnomalyListLive" do
     test "lists open Anomalies with the score labelled and candidates by rank", %{conn: conn} do
       a = anomaly([])

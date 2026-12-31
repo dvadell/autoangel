@@ -67,6 +67,10 @@ defmodule Console.Components do
               </span>
               <span class="nav-item__label nav-item__label--lg">Anomalies</span>
             </a>
+            <a href="/help" class="nav-item">
+              <span class="nav-item__icon"></span>
+              <span class="nav-item__label">Help</span>
+            </a>
           </nav>
         </div>
       </aside>
@@ -542,4 +546,23 @@ defmodule Console.Components do
   def number(nil), do: "—"
   def number(v) when is_float(v), do: :erlang.float_to_binary(v, [:compact, decimals: 4])
   def number(v), do: to_string(v)
+
+  attr(:id, :string, default: nil, doc: "Console.Glossary entry id; none means plain text")
+  attr(:label, :string, default: nil)
+  slot(:inner_block)
+
+  @doc "A word with a hover tip from the glossary. It links to the full entry on /help."
+  def tip(%{id: nil} = assigns) do
+    ~H"""
+    {render_slot(@inner_block)}{@label}
+    """
+  end
+
+  def tip(assigns) do
+    assigns = assign(assigns, :short, Console.Glossary.short!(assigns.id))
+
+    ~H"""
+    <a href={"/help##{@id}"} class="tip" title={@short}>{render_slot(@inner_block)}{@label}</a>
+    """
+  end
 end

@@ -115,32 +115,36 @@ defmodule Console.AnomalyListLive do
       <table :if={@anomalies != []} id="anomalies">
         <thead>
           <tr>
-            <th scope="col">Series</th>
-            <th scope="col">State</th>
-            <th scope="col">Kind</th>
+            <th scope="col"><.tip id="series">Series</.tip></th>
+            <th scope="col"><.tip id="state" label="State" /></th>
+            <th scope="col"><.tip id="kind" label="Kind" /></th>
             <th scope="col">Start</th>
             <th scope="col">End</th>
-            <th scope="col">anomaly score</th>
-            <th scope="col">Observed</th>
-            <th scope="col">Expected</th>
-            <th scope="col">Baseline</th>
-            <th scope="col">Candidates</th>
+            <th scope="col"><.tip id="score">anomaly score</.tip></th>
+            <th scope="col"><.tip id="observed">Observed</.tip></th>
+            <th scope="col"><.tip id="expected">Expected</.tip></th>
+            <th scope="col"><.tip id="baseline">Baseline</.tip></th>
+            <th scope="col"><.tip id="candidates">Candidates</.tip></th>
           </tr>
         </thead>
         <tbody>
           <tr :for={a <- @anomalies} id={"anomaly-#{a.id}"}>
             <td><a href={"/anomalies/#{a.id}"}>{series_label(a.series)}</a></td>
             <td>
-              {if a.end_time, do: "ended", else: "open"}
-              <span :if={a.learning}>(learning)</span>
+              <.tip id={if a.end_time, do: "state-ended", else: "state-open"}>
+                {if a.end_time, do: "ended", else: "open"}
+              </.tip>
+              <.tip :if={a.learning} id="learning">(learning)</.tip>
             </td>
-            <td>{a.kind}<span :if={a.classification}> ({a.classification})</span></td>
+            <td>
+              <.tip id={Console.Glossary.kind_id(a.kind)}>{a.kind}</.tip><span :if={a.classification}> (<.tip id={Console.Glossary.class_id(a.classification)}>{a.classification}</.tip>)</span>
+            </td>
             <td>{format_time(a.start_time)}</td>
             <td>{format_time(a.end_time)}</td>
             <td>{number(a.score)}</td>
             <td>{number(a.observed)}</td>
             <td>{number(a.expected_lower)} to {number(a.expected_upper)}</td>
-            <td>{a.baseline_type || "—"}</td>
+            <td><.tip id={Console.Glossary.baseline_id(a.baseline_type)}>{a.baseline_type || "—"}</.tip></td>
             <td><.candidates list={Map.get(@candidates, a.id, [])} /></td>
           </tr>
         </tbody>
@@ -678,17 +682,21 @@ defmodule Console.AnomalyLive.Show do
       <h1>Anomaly on {series_label(@anomaly.series)}</h1>
       <dl id="fields">
         <dt>State</dt><dd>{if @anomaly.end_time, do: "ended", else: "open"}</dd>
-        <dt>Kind</dt><dd>{@anomaly.kind}</dd>
-        <dt>Classification</dt><dd>{@anomaly.classification || "—"}</dd>
+        <dt>Kind</dt><dd><.tip id={Console.Glossary.kind_id(@anomaly.kind)}>{@anomaly.kind}</.tip></dd>
+        <dt>Classification</dt>
+        <dd>
+          <.tip id={Console.Glossary.class_id(@anomaly.classification)}>{@anomaly.classification || "—"}</.tip>
+        </dd>
         <dt>Start</dt><dd>{format_time(@anomaly.start_time)}</dd>
         <dt>End</dt><dd>{format_time(@anomaly.end_time)}</dd>
-        <dt>anomaly score</dt><dd>{number(@anomaly.score)}</dd>
+        <dt><.tip id="score">anomaly score</.tip></dt><dd>{number(@anomaly.score)}</dd>
         <dt>Observed</dt><dd>{number(@anomaly.observed)}</dd>
         <dt>Expected</dt>
         <dd>{number(@anomaly.expected_lower)} to {number(@anomaly.expected_upper)}</dd>
-        <dt>Baseline</dt><dd>{@anomaly.baseline_type || "—"}</dd>
-        <dt>Learning</dt><dd>{if @anomaly.learning, do: "yes", else: "no"}</dd>
-        <dt>Stored status</dt><dd>{@anomaly.status}</dd>
+        <dt><.tip id="baseline">Baseline</.tip></dt>
+        <dd><.tip id={Console.Glossary.baseline_id(@anomaly.baseline_type)}>{@anomaly.baseline_type || "—"}</.tip></dd>
+        <dt><.tip id="learning">Learning</.tip></dt><dd>{if @anomaly.learning, do: "yes", else: "no"}</dd>
+        <dt><.tip id="stored-status">Stored status</.tip></dt><dd>{@anomaly.status}</dd>
       </dl>
       <.feedback_buttons status={@status} result={@feedback_result} />
       <h2>Chart</h2>
@@ -709,4 +717,43 @@ defmodule Console.AnomalyLive.Show do
     </.page>
     """
   end
+end
+
+defmodule Console.HelpLive do
+  @moduledoc """
+  `/help`: every state, kind, score, Baseline and correlation word the Console shows,
+  in plain language. The text lives in `Console.Glossary`.
+  """
+  use Phoenix.LiveView
+
+  import Console.Components
+
+  alias Console.Glossary
+
+  @impl true
+  def mount(_params, _session, socket), do: {:ok, assign(socket, sections: Glossary.sections())}
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <.page status={@status}>
+      <h1>Help</h1>
+      <p>What the words on these pages mean.</p>
+      <ul id="help-toc">
+        <li :for={s <- @sections}><a href={"#section-#{slug(s.title)}"}>{s.title}</a></li>
+      </ul>
+      <section :for={s <- @sections} id={"section-#{slug(s.title)}"}>
+        <h2>{s.title}</h2>
+        <dl class="glossary">
+          <div :for={e <- s.entries} id={e.id} class="glossary__entry">
+            <dt>{e.term}</dt>
+            <dd><strong>{e.short}</strong> {e.long}</dd>
+          </div>
+        </dl>
+      </section>
+    </.page>
+    """
+  end
+
+  defp slug(title), do: title |> String.downcase() |> String.replace(~r/[^a-z0-9]+/, "-")
 end

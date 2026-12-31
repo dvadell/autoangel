@@ -52,6 +52,7 @@ defmodule Console.Router do
       live("/series", SeriesLive.Index)
       live("/series/:id", SeriesLive.Show)
       live("/anomalies/:id", AnomalyLive.Show)
+      live("/help", HelpLive)
     end
   end
 

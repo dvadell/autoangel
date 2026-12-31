@@ -260,3 +260,11 @@ button[disabled] {
 .feedback .help[open] > dl { position: absolute; z-index: 10; left: 0; top: 2rem; width: 22rem; max-width: 80vw; margin: 0; padding: 0.75rem 1rem; background: #fff; color: #1b2a27; border: 1px solid #0b4c3f; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
 .feedback .help dt { font-weight: 600; }
 .feedback .help dd { margin: 0 0 0.5rem; }
+
+/* Glossary hover tips and the /help page */
+a.tip { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.glossary__entry { margin: 0 0 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid #e3e8e6; scroll-margin-top: 1rem; }
+.glossary__entry:target { background: #eef6f3; }
+.glossary dt { font-weight: 600; font-family: ui-monospace, monospace; }
+.glossary dd { margin: 0.25rem 0 0; max-width: 60rem; line-height: 1.5; }
+#help-toc { columns: 2; max-width: 30rem; }
